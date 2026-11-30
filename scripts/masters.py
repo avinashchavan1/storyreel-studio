@@ -24,9 +24,15 @@ for kind, (tag, spec) in SPEC.items():
         jobs.append((kind, os.path.join(out, f"{code}_{tag}_SHORT.mp4"), "SHORT CUT · " + spec))                 # what gets posted
         jobs.append(("backup", os.path.join(out, f"{code}_{tag}_MASTER.mp4"), "full length · " + spec))         # kept, not posted
     else: jobs.append((kind, os.path.join(out, f"{code}_{tag}_MASTER.mp4"), spec))
+import subprocess
+def sized(p, spec):                                                   # label with the file's real size (wide long-form masters are 1920x1080 / 3840x2160)
+    w, h = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height", "-of", "csv=p=0", p], text=True).strip().split(",")[:2]
+    return f"{w}×{h}" + ("" if int(h) > int(w) else " (16:9)") + " · " + spec.split(" · ", 1)[1].replace("2160×3840 (4K) · ", "")
 for kind, p, spec in jobs:
     tag = os.path.basename(p)
     if not os.path.exists(p): print("missing", p); continue
+    pre, base = (spec.split(" · ", 1)[0] + " · ", spec.split(" · ", 1)[1]) if spec.startswith(("SHORT", "full")) else ("", spec)
+    spec = pre + sized(p, base)
     dest = f"{SID}/{code}/{os.path.basename(p)}"
     api.upload_file(path_or_fileobj=p, path_in_repo=dest, repo_id=REPO, repo_type="dataset", commit_message=f"{code} {tag}")
     url = f"https://huggingface.co/datasets/{REPO}/resolve/main/{urllib.parse.quote(dest)}?download=true"
