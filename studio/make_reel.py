@@ -279,7 +279,7 @@ def master(reel, short=False):
     # every chunk once (Instagram's FOLLOW end card); the chunks holding the end card again for YouTube (SUBSCRIBE)
     cta = next((s_ for s_ in tl["shots"] if s_.get("cta")), tl["shots"][-1]); cta_f = int(cta["start"] * 24)
     ch = _chunks(nf); stamp = _stamp(reel)
-    if json.load(open(os.path.join(reel, "src", "script.json"))).get("frame") == "wide":   # full-length 16:9 is YouTube only: every chunk once (SUBSCRIBE), 3840x2160 master
+    if json.load(open(os.path.join(reel, "src", "script.json"))).get("frame") == "wide":   # full-length 16:9: every chunk once (SUBSCRIBE), 3840x2160 YouTube master, then a 1080p FOLLOW copy for Instagram + Facebook
         names = [f"{tmp}/w{i:02d}.mkv" for i in range(len(ch))]; yt = f"{out}/{rid}_YOUTUBE_MASTER.mp4"
         json.dump({"lossless": [os.path.basename(n) for n in names], "frames": {os.path.basename(n): b_ - a_ for n, (a_, b_) in zip(names, ch)}}, open(f"{tmp}/plan.json", "w"))
         _run_chunks([(n, a_, b_, dict(env("youtube"), LOSSLESS="0"), n[:-4] + ".log") for n, (a_, b_) in zip(names, ch)], stamp)   # CRF 15 chunks: lossless 14 min of 1080p would not fit the disk
@@ -289,7 +289,19 @@ def master(reel, short=False):
                         "-vf", "scale=3840:2160:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-tune", "grain", "-profile:v", "high", "-level:v", "5.2",
                         "-g", "48", "-bf", "2", "-af", "alimiter=limit=0.80:attack=3:release=60:level=disabled", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "384k",
                         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart", "-shortest", yt], check=True)
-        _mark(yt, stamp); print("MASTER", yt, f"{os.path.getsize(yt) / 1e6:.0f} MB"); subprocess.run(["rm", "-rf", tmp]); return yt
+        _mark(yt, stamp); print("MASTER", yt, f"{os.path.getsize(yt) / 1e6:.0f} MB")
+        # Instagram + Facebook copy (owner, Nov 30 2026): same picture at 1920x1080, FOLLOW ending (audio/mix.wav + the chunks from the end card on, re-rendered for instagram)
+        ig, mixf = f"{out}/{rid}_INSTAGRAM_MASTER.mp4", os.path.join(reel, "audio", "mix.wav")
+        if os.path.exists(mixf) and os.path.exists(os.path.join(reel, "audio", "mix_youtube.wav")) and not _done(ig, stamp):
+            ig_names = [f"{tmp}/w{i:02d}_ig.mkv" if b_ > cta_f else names[i] for i, (a_, b_) in enumerate(ch)]
+            _run_chunks([(n, a_, b_, dict(env("instagram" if n.endswith("_ig.mkv") else "youtube"), LOSSLESS="0"), n[:-4] + ".log") for n, (a_, b_) in zip(ig_names, ch)], stamp)
+            open(f"{tmp}/list_ig.txt", "w").write("".join(f"file '{os.path.basename(n)}'\n" for n in ig_names))
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", f"{tmp}/list_ig.txt", "-i", mixf, "-map", "0:v", "-map", "1:a",
+                            "-vf", "scale=1920:1080:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-tune", "grain", "-profile:v", "high", "-level:v", "4.2",
+                            "-g", "48", "-af", "alimiter=limit=0.80:attack=3:release=60:level=disabled", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "320k",
+                            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart", "-shortest", ig], check=True)
+            _mark(ig, stamp); print("MASTER", ig, f"{os.path.getsize(ig) / 1e6:.0f} MB")
+        subprocess.run(["rm", "-rf", tmp]); return yt
     ig_names = [f"{tmp}/k{i:02d}.mkv" for i in range(len(ch))]
     yt_names = [f"{tmp}/k{i:02d}_youtube.mkv" if b_ > cta_f else ig_names[i] for i, (a_, b_) in enumerate(ch)]
     jobs = [(n, a_, b_, env("instagram"), n[:-4] + ".log") for n, (a_, b_) in zip(ig_names, ch)]

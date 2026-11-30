@@ -170,7 +170,7 @@ function PublishTab({ r, files }: { r: Reel; files: FileRow[] }) {
       <PostEverywhere r={r} pubs={pubs.data ?? []} files={files} auto={canAuto} />
       {(pubs.data ?? []).some((p) => p.state === "posted") && <StoryKit r={r} cover={files.find((f) => f.kind === "thumbnail")} />}
       <div className="grid gap-4 xl:grid-cols-3">
-        {PLATFORMS.filter((pl) => r.kind !== "longform" || pl.key === "youtube").map((pl) => <Lane key={pl.key} r={r} platform={pl} pub={pubs.data?.find((x) => x.platform === pl.key)} master={masters[pl.master]}
+        {PLATFORMS.map((pl) => <Lane key={pl.key} r={r} platform={pl} pub={pubs.data?.find((x) => x.platform === pl.key)} master={masters[pl.master]}
           auto={!!canAuto[pl.key]} job={jobs.data?.find((j) => j.platform === pl.key)} providers={p} />)}
       </div>
     </div>
@@ -199,7 +199,7 @@ function Lane({ r, platform, pub, master, auto, job, providers }: { r: Reel; pla
   };
   return (
     <Card className="grid content-start gap-3 !p-4">
-      <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{r.kind === "longform" ? "YouTube · full-length video" : platform.label}</h3><PubBadge state={active ? "posting" : state} /></div>
+      <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{r.kind === "longform" ? `${platform.label} · full-length video` : platform.label}</h3><PubBadge state={active ? "posting" : state} /></div>
       {master ? <MasterLink f={master} /> : <div className="rounded-lg bg-black/[.04] p-2 text-xs text-ink-soft dark:bg-white/5">Master file: not attached yet</div>}
 
       {state === "scheduled" && pub?.scheduled_for && <div className="rounded-lg bg-sky-50 p-2 text-xs font-semibold text-sky-900 dark:bg-sky-950/50 dark:text-sky-200">Scheduled for {fmtIST(pub.scheduled_for)}</div>}

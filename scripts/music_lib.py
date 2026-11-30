@@ -97,10 +97,13 @@ def cued(code, cues, avoid=()):
             if not pool: sys.exit(f"no {st} track in the library (music_lib.py compose {st})")
             chosen[st] = min(pool, key=lambda t: (len(t["used_by"]), -t["seconds"])); pos[st] = 0.0 if not i else body_start(fetch(chosen[st]))   # mid-reel: skip a quiet intro
         t = chosen[st]; L = (b - a) + (XF if i + 1 < len(cues) else 0)
-        off = pos[st] if pos[st] + L <= t["seconds"] else max(0.0, t["seconds"] - L)   # continue the style; else its last stretch
+        if pos[st] + L > t["seconds"]:   # this style's track is used up (long-form): move on to another track of the same style, from its body
+            alt = [x for x in m["tracks"] if x["style"] == st and x["name"] not in avoid and x["name"] != t["name"] and x["seconds"] >= min(L, 90)]
+            if alt: t = chosen[st] = min(alt, key=lambda x: (len(x["used_by"]), -x["seconds"])); pos[st] = body_start(fetch(t)); chosen.setdefault("_all", []).append(t)
+        off = pos[st] if pos[st] + L <= t["seconds"] else (max(0.0, t["seconds"] - L) if L <= t["seconds"] else pos[st] % t["seconds"])   # else its last stretch; longer than the track: it loops
         segs.append((fetch(t), off, L, st, t["name"], a, b)); pos[st] = off + (b - a)
     ins, flt = [], []
-    for k, (src, off, L, *_ ) in enumerate(segs): ins += ["-i", src]; flt.append(f"[{k}:a]atrim=start={off:.2f}:duration={L:.2f},asetpts=PTS-STARTPTS,aformat=sample_rates=44100:channel_layouts=stereo[s{k}]")
+    for k, (src, off, L, *_ ) in enumerate(segs): ins += ["-stream_loop", "-1", "-i", src]; flt.append(f"[{k}:a]atrim=start={off:.2f}:duration={L:.2f},asetpts=PTS-STARTPTS,aformat=sample_rates=44100:channel_layouts=stereo[s{k}]")
     cur = "s0"
     for k in range(1, len(segs)): flt.append(f"[{cur}][s{k}]acrossfade=d={XF}:c1=tri:c2=tri[x{k}]"); cur = f"x{k}"
     flt.append(f"[{cur}]atrim=0:{need:.2f},afade=t=out:st={max(0, need - 3):.2f}:d=3[o]")
@@ -112,7 +115,7 @@ def cued(code, cues, avoid=()):
                   "take": " · ".join(f"{a:.0f}-{b:.0f} s {st}/{n}" for _, _, _, st, n, a, b in segs),
                   **({"previous": old.get("previous") or {k: v for k, v in old.items() if k not in ("previous", "cues")}} if old else {})}
     json.dump(s, open(sp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    for t in chosen.values(): t["used_by"].append(code)
+    for t in {x["name"]: x for x in [*chosen.pop("_all", []), *chosen.values()]}.values(): t["used_by"].append(code)
     save(m); print(code + ": " + s["score"]["take"] + " · now run: make_reel.py audio")
 
 def compose(style, secs=150):
