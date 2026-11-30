@@ -288,6 +288,15 @@ Deno.serve(async (req) => {
       case "autopilot_run": {
         return json({ ok: true, ...(await runAutopilot()) });
       }
+      case "master_stream": {        // full-quality master in the browser: the masters dataset is private, so swap its URL for the signed CDN link (streams with range requests)
+        const { data: f } = await admin.from("files").select("url").eq("reel_id", body.reel_id).eq("kind", body.kind === "master_instagram" ? "master_instagram" : "master_youtube").maybeSingle();
+        if (!f?.url) return json({ error: "no master uploaded yet" }, 404);
+        const hf = await getIntegration("huggingface");
+        const r = await fetch(f.url.replace(/[?&]download=true/, ""), { redirect: "manual", headers: hf?.token ? { Authorization: `Bearer ${hf.token}` } : {} });
+        const loc = r.headers.get("location");
+        if (!loc) return json({ error: `masters store answered ${r.status}` }, 502);
+        return json({ url: new URL(loc, f.url).toString() });
+      }
       case "health": {              // connection / token / failed-post checks for the banner (also runs daily)
         return json({ ok: true, ...(await healthCheck()) });
       }

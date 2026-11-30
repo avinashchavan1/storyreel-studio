@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { CheckCircle2, Circle } from "lucide-react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, CopyButton, ErrorNote, SectionTitle, Spinner, StageBadge } from "../components/ui";
-import { mediaUrl, usePublications, useReel } from "../lib/api";
+import { mediaUrl, studio, usePublications, useReel } from "../lib/api";
 import { supabase } from "../lib/supabase";
 import type { Stage } from "../lib/types";
 import { W } from "../lib/channel";
@@ -85,7 +86,7 @@ function Detail({ row, many }: { row: Row; many: boolean }) {
       </div>
 
       <PostCard code={row.code} />
-      {preview.data && <Card><SectionTitle>Preview (review copy, 480p)</SectionTitle><video controls src={preview.data} className="aspect-video w-full rounded-xl bg-black" />{p.master && <p className="mt-2 text-xs text-ink-soft dark:text-parchment/60">Upload master: {p.master}</p>}</Card>}
+      {(preview.data || p.master) && <Watch code={row.code} preview={preview.data ?? null} master={p.master} />}
       {(thumb.data || p.youtube_description) && (
         <div className="grid gap-6 xl:grid-cols-2">
           {thumb.data && <Card><SectionTitle>YouTube thumbnail</SectionTitle><img src={thumb.data} alt="Wide YouTube thumbnail" className="aspect-video w-full rounded-xl" /></Card>}
@@ -220,6 +221,25 @@ function PostCard({ code }: { code: string }) {
         </p>
       </div>
       <Link to={`/reels/${code}`} className="rounded-xl bg-gold px-4 py-2 font-semibold text-night-950 hover:brightness-110">{yt?.state === "posted" ? "View post" : "Review & post →"}</Link>
+    </Card>
+  );
+}
+
+// Watch: the light review copy by default; "Full 4K" streams the real YouTube master (the same file that gets uploaded) from the masters store.
+function Watch({ code, preview, master }: { code: string; preview: string | null; master?: string }) {
+  const reel = useReel(code);
+  const [hq, setHq] = useState(false);
+  const full = useQuery({ enabled: hq && !!reel.data, queryKey: ["master-stream", reel.data?.id], staleTime: 30 * 60e3,
+    queryFn: () => studio<{ url: string }>("master_stream", { reel_id: reel.data!.id, kind: "master_youtube" }).then((r) => r.url) });
+  const src = hq ? full.data : preview;
+  const tab = (on: boolean, label: string, click: () => void) => <button onClick={click} className={clsx("rounded-full px-3 py-1 text-sm font-semibold", on ? "bg-gold-deep text-white dark:bg-gold dark:text-night-900" : "border border-parchment-deep dark:border-night-700")}>{label}</button>;
+  return (
+    <Card>
+      <SectionTitle right={<div className="flex gap-2">{preview && tab(!hq, "Quick (480p)", () => setHq(false))}{tab(hq, "Full 4K master", () => setHq(true))}</div>}>Watch</SectionTitle>
+      {hq && full.isLoading && <Spinner label="Opening the 4K master…" />}
+      {hq && full.error && <ErrorNote error={full.error} />}
+      {src && <video key={src} controls playsInline preload="metadata" src={src} className="aspect-video w-full rounded-xl bg-black" />}
+      <p className="mt-2 text-xs text-ink-soft dark:text-parchment/60">{hq ? "The exact file YouTube gets (3840×2160). It streams as you watch; on slow internet pick 4K in fullscreen on Wi-Fi, or use Quick." : "Light copy for a quick check. Switch to Full 4K to see the real picture."}{master ? ` Master: ${master}` : ""}</p>
     </Card>
   );
 }
