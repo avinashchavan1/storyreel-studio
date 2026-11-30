@@ -96,7 +96,7 @@ def instagram_fit(path):
     cap_k = min(18_000, int((IG_MAX * 0.93 * 8 / dur - 128_000) / 1000))      # every second under 25 Mbps, file under 300 MB (owner: keep full quality)
     report(step="preparing Instagram file", log=f"Encoding to Instagram's Reels spec (H.264, ≤{cap_k} kb/s, AAC 128k/48k, ≤300 MB)")
     out = path.replace(".mp4", "_ig.mp4")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-c:v", "libx264", "-preset", "slow", "-tune", "grain", "-crf", "14",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-c:v", "libx264", "-preset", "slow" if dur < 300 else "medium", "-tune", "grain", "-crf", "14",
                     "-maxrate", f"{cap_k}k", "-bufsize", f"{cap_k}k", "-pix_fmt", "yuv420p", "-profile:v", "high", "-level:v", "4.2",
                     "-bf", "0", "-g", "48", "-keyint_min", "24", "-sc_threshold", "0", "-flags", "+cgop", "-r", "24",
                     "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
@@ -143,7 +143,9 @@ def instagram(spec, path):
     ig = spec["instagram"]; tok = ig["access_token"]; uid = ig["user_id"]; print(f"::add-mask::{tok}")
     IG = ig.get("api_base") or IG_API; ver = IG.rsplit("/", 1)[-1]
     path = instagram_fit(path); size = os.path.getsize(path)
-    print(f"Instagram file: {size / 1e6:.0f} MB")
+    dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]).strip())
+    if dur > 15 * 60: raise RuntimeError(f"Instagram Reels take up to 15 minutes; this video is {dur / 60:.1f} min")
+    print(f"Instagram file: {size / 1e6:.0f} MB, {dur / 60:.1f} min")
     q = lambda cid: call("GET", f"{IG}/{cid}?fields=status_code,status,video_status&access_token={urllib.parse.quote(tok)}")
     # Instagram's top-level status_code says IN_PROGRESS even when its upload server stored NOTHING (video_status.uploading_phase:
     # error, 0 bytes, FILE_NOT_FOUND: seen on real uploads). So we judge the upload by video_status, never by status_code,
@@ -234,10 +236,48 @@ def instagram(spec, path):
     link = call("GET", f"{IG}/{mid}?fields=permalink&access_token={urllib.parse.quote(tok)}").get("permalink") or os.environ.get("IG_PROFILE_URL", "")
     return link, mid, f"Published reel {mid}"
 
+def facebook_video(spec, path):
+    """Full-length 16:9 video on the Page (owner, Nov 30 2026): resumable upload to /videos (Reels are for short vertical clips),
+    from the 1080p FOLLOW master, then wait until Facebook has processed it."""
+    fb = spec["facebook"]; tok = fb["access_token"]; page = fb["page_id"]
+    G = (fb.get("api_base") or "https://graph.facebook.com/v21.0").replace("://graph.facebook.com", "://graph-video.facebook.com")
+    size = os.path.getsize(path)
+    report(step="creating Facebook video", log=f"Starting a video upload on the Page {fb.get('page_name') or page} ({size / 1e6:.0f} MB)")
+    st = call("POST", f"{G}/{page}/videos?{urllib.parse.urlencode({'upload_phase': 'start', 'file_size': size, 'access_token': tok})}")
+    sess, vid, a, b = st["upload_session_id"], st["video_id"], int(st["start_offset"]), int(st["end_offset"])
+    with open(path, "rb") as f:
+        while a < b:
+            f.seek(a); chunk = f.read(b - a); bnd = "kbfchunk"; tries = 0
+            body = b"".join([*(f"--{bnd}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode() for k, v in
+                                (("upload_phase", "transfer"), ("upload_session_id", sess), ("start_offset", a), ("access_token", tok))),
+                             f"--{bnd}\r\nContent-Disposition: form-data; name=\"video_file_chunk\"; filename=\"chunk.mp4\"\r\nContent-Type: application/octet-stream\r\n\r\n".encode(), chunk, f"\r\n--{bnd}--\r\n".encode()])
+            while True:
+                try: r = call("POST", f"{G}/{page}/videos", body, {"Content-Type": f"multipart/form-data; boundary={bnd}"}, timeout=900); break
+                except Exception as e:
+                    tries += 1
+                    if tries > 4: raise
+                    report(log=f"Chunk at {a:,} failed ({str(e)[:160]}); retry {tries}"); time.sleep(20 * tries)
+            a, b = int(r["start_offset"]), int(r["end_offset"]); report(step=f"uploading to Facebook {a * 100 // size}%")
+    params = {"upload_phase": "finish", "upload_session_id": sess, "title": (fb.get("title") or spec.get("code", ""))[:255], "description": fb.get("description", "")[:5000], "published": "true", "access_token": tok}
+    call("POST", f"{G}/{page}/videos?{urllib.parse.urlencode(params)}")
+    report(log="Upload complete; Facebook is processing the video")
+    G0 = fb.get("api_base") or "https://graph.facebook.com/v21.0"; t0, last = time.time(), {}
+    while time.time() - t0 < 60 * 60:
+        time.sleep(30 if time.time() - t0 < 120 else 60)
+        last = call("GET", f"{G0}/{vid}?fields=status&access_token={urllib.parse.quote(tok)}").get("status") or {}
+        vs = last.get("video_status"); proc = (last.get("processing_phase") or {}).get("status")
+        report(step=f"Facebook processing ({vs}, {int((time.time() - t0) / 60)} min)")
+        if vs == "error" or proc == "error": raise RuntimeError(f"Facebook could not process the video: {str(last)[:600]}")
+        if vs in ("ready", "published") or proc == "complete": break
+    else:
+        raise RuntimeError(f"Facebook was still processing after 60 min: {str(last)[:400]}")
+    return f"https://www.facebook.com/{page}/videos/{vid}", vid, f"Published Facebook video {vid} on {fb.get('page_name') or page}"
+
 def facebook(spec, path):
     """Facebook Reels on the Page: start an upload session, send the file to rupload, then finish with PUBLISHED and wait
     until Facebook has processed and published it. Uses the same H.264 file as Instagram (Reels spec, <=90 s)."""
     fb = spec["facebook"]; tok = fb["access_token"]; page = fb["page_id"]; print(f"::add-mask::{tok}")
+    if spec.get("longform"): return facebook_video(spec, path)
     G = fb.get("api_base") or "https://graph.facebook.com/v21.0"
     path = instagram_fit(path); size = os.path.getsize(path)
     report(step="creating Facebook reel", log=f"Starting a Reels upload on the Page {fb.get('page_name') or page} ({size / 1e6:.0f} MB)")

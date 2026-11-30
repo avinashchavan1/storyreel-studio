@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
           tags: (reel!.hashtags ?? []).map((t: string) => t.replace(/^#/, "")), playlist_id: (await getIntegration("youtube"))?.playlist_id ?? null };
       } else if (job.platform === "facebook") {
         const pg = await facebookPage();
-        out.facebook = { page_id: pg.page_id, page_name: pg.page_name, access_token: pg.token, api_base: FB_GRAPH, description: caps.facebook || caps.instagram || "" };
+        out.facebook = { page_id: pg.page_id, page_name: pg.page_name, access_token: pg.token, api_base: FB_GRAPH, title: caps.youtube_title || reel!.title, description: caps.facebook || caps.instagram || "" };
       } else {
         const ig = await instagramToken();
         out.instagram = { access_token: ig.token, user_id: ig.user_id, api_base: ig.api_base, caption: caps.instagram || "" };

@@ -65,7 +65,7 @@ export default function Longform() {
 const Header = () => (
   <div>
     <h1 className="font-display text-3xl font-extrabold tracking-wide">Long-form</h1>
-    <p className="mt-1 max-w-2xl text-sm text-ink-soft dark:text-parchment/60">Full-length 16:9 videos for YouTube (~10–12 min), one a month. Each is a new production; 4–6 reels are cut from its beats. To start one, add it to a session: "make long video L01".</p>
+    <p className="mt-1 max-w-2xl text-sm text-ink-soft dark:text-parchment/60">Full-length 16:9 videos (~10–14 min) for YouTube, plus Facebook and Instagram, one a month. Each is a new production; 4–6 reels are cut from its beats. To start one, add it to a session: "make long video L01".</p>
   </div>
 );
 
@@ -211,13 +211,14 @@ function PostCard({ code }: { code: string }) {
   const reel = useReel(code); const pubs = usePublications(reel.data?.id);
   if (!reel.data) return null;
   const yt = pubs.data?.find((p) => p.platform === "youtube");
+  const live = (pubs.data ?? []).filter((p) => p.state === "posted" && p.post_url);
   return (
     <Card className="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <div className="font-display text-lg font-semibold">Review & post on YouTube</div>
+        <div className="font-display text-lg font-semibold">Review & post: YouTube, Facebook, Instagram</div>
         <p className="text-sm text-ink-soft dark:text-parchment/70">
-          {reel.data.stage === "published" ? "Posted." : reel.data.reviewed ? "Approved: ready to post (4K master attached)." : "Watch it, tick the citation check, then post. The 4K master, title, description with chapters and thumbnail are attached."}
-          {yt?.post_url && <> · <a href={yt.post_url} target="_blank" rel="noreferrer" className="text-gold underline">Open on YouTube</a></>}
+          {reel.data.stage === "published" ? "Posted." : reel.data.reviewed ? "Approved: ready to post (4K master attached)." : "Watch it, tick the citation check, then post. YouTube gets the 4K master (ends with SUBSCRIBE); Facebook and Instagram get the 1080p copy (ends with FOLLOW)."}
+          {live.map((p) => <span key={p.platform}> · <a href={p.post_url!} target="_blank" rel="noreferrer" className="text-gold underline">Open on {p.platform}</a></span>)}
         </p>
       </div>
       <Link to={`/reels/${code}`} className="rounded-xl bg-gold px-4 py-2 font-semibold text-night-950 hover:brightness-110">{yt?.state === "posted" ? "View post" : "Review & post →"}</Link>
