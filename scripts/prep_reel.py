@@ -37,7 +37,7 @@ def reel(code, title, category, shots, claims, research, vis_js, photos=None, me
     if kind == "M": script["kind_hint"] = "myth_buster"
     json.dump(script, open(f"{d}/src/script.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     ph = ", ".join(f"{k}: '{v}'" for k, v in (photos or {}).items())
-    js = f"""// ===== {code} · {title} ({category}) — Kya Baat look, data-driven (kbAuto in series/art/brand.js) =====
+    js = f"""// ===== {code} · {title} ({category}) — data-driven (kbAuto in series/art) =====
 const KB_SAFE = true;                                   // safe-zone layout (v2)
 const KB_MOTION = true;                                 // motion kit: living camera, whip cuts, progress bar, beat sparkles
 const SUB_STYLE = {{ maxW: 640, bottom: 1400 }};
