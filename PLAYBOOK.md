@@ -135,3 +135,9 @@ Each rule has a mechanism in the engine; keep both.
     hook 2, reveal shots 2, śloka/proof 3); `narration api` follows it (`api N` forces N). Music: a LIBRARY, composed once per style
     (`scripts/music_lib.py compose <style>`), fitted to each reel (`music_lib.py use <ID> [style]`: least-used track that is long enough,
     faded at the end, or extended by a crossfaded repeat; 0 credits). Compose a reel-specific score only when the owner asks for one.
+44. **Prepare reels ahead of recording (owner, Dec 2026).** When voice credits are short, prepare everything else first: research notes,
+    `script.json`, real photos and art. `scripts/prep_reel.py` writes script + research + a data-driven `shots.js` from one description
+    (a series can draw it with its own renderer, e.g. `kbAuto` in series art); `scripts/photo_find.py` finds openly licensed photos
+    (Wikimedia Commons, NASA) and `scripts/photo_add.py` installs one into a reel's photo slot (credit on screen + `script.json → media`).
+    Check stills on the draft timeline (`make_reel.py draft-timeline`), keep a tracker (e.g. `series/<id>/PREP.md`), then record in a batch
+    and re-check stills on the real timeline before rendering.
