@@ -5,6 +5,13 @@
 The Supabase secret key is injected by the environment proxy (header apikey); never put it in code."""
 import json, os, re, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import C, SID, SUPA, STUDIO, HANDLES
+import subprocess
+from channel import all_series
+if not os.environ.get("SERIES"):                       # several series: sync each one in turn (a reel code on the command line picks its own series)
+    _code = next((a for a in sys.argv[1:] if re.match(r"^[A-Z]+\d", a)), None)
+    if not _code and len(all_series()) > 1:
+        for _s in all_series(): subprocess.run([sys.executable, os.path.abspath(__file__), *sys.argv[1:]], env={**os.environ, "SERIES": _s}, check=True)
+        sys.exit()
 URL = SUPA + "/rest/v1/"
 ST = sys.argv[1] if len(sys.argv) > 1 and not re.match(r"^[A-Z]\d", sys.argv[1]) else STUDIO; SER = os.path.join(ST, "series", SID)
 H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected"), "Content-Type": "application/json"}

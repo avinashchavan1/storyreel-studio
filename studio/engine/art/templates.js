@@ -67,6 +67,7 @@ function endCard(ctx, u, p, sh, t, post) {
   hermitage(ctx, bg, cam, t);
   withCam(ctx, cam, 0.9, c => {
     const br = Math.sin(t * 1.6) * 0.012, L = Object.assign({}, L_NIGHT, { tint: '#2a1c58', tintA: 0.16, rim: '#e6dcff' });
+    if (typeof seriesEndFigures === 'function') { seriesEndFigures(c, t, L); fireflies(c, t, 5, 18, [40, 800, 1000, 700], 0.9); return; }   // a series draws its own trio (series/<id>/art)
     drawFigure(c, CH.brother, P({ bow: 'B', eye: blink(t, 1), smile: 0.6, gaze: [0.5, 0], pleat: br, head: -0.02 }), { x: 262, y: 1404, s: 575, face: 1 }, L);
     drawFigure(c, CH.heroine, P({ aN: [0.06, 0.25], aF: [0.085, 0.25], eye: blink(t, 4), smile: 0.75, gaze: [0.5, 0], head: -0.02 }), { x: 820, y: 1402, s: 555, face: -1 }, L);
     drawFigure(c, CH.hero, P({ bow: 'F', aF: [0.17, 0.15], handF: 'hold', eye: blink(t, 7), smile: 0.7, gaze: [0.3, 0], pleat: br * 1.4, head: -0.03 }), { x: 545, y: 1412, s: 610, face: 1 }, L);
