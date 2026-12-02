@@ -220,7 +220,8 @@ def render(reel):
                             "-g", "48", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", final], check=True); _mark(final, stamp)
         print("FINAL", final); return
     if _done(final, stamp):                                  # preview already made for these exact inputs: go straight to the masters
-        master(reel); print("FINAL", final); return
+        if not os.environ.get("PREVIEW_ONLY"): master(reel)
+        print("FINAL", final); return
     names = [f"{out}/seg{i:02d}.mp4" for i in range(len(ch))]
     json.dump({"preview": [os.path.basename(n) for n in names], "frames": {os.path.basename(n): b - a for n, (a, b) in zip(names, ch)}}, open(f"{out}/plan.json", "w"))
     _run_chunks([(n, a, b, env, f"{out}/r{i:02d}.log") for i, (n, (a, b)) in enumerate(zip(names, ch))], stamp)
@@ -233,6 +234,7 @@ def render(reel):
     for n in names:
         for f in (n, n + ".done"):
             if os.path.exists(f): os.remove(f)
+    if os.environ.get("PREVIEW_ONLY"): print("FINAL", final); return     # comparison / test renders: preview only, no masters or cover
     master(reel)
     if (json.load(open(os.path.join(reel, "src", "script.json"), encoding="utf-8")).get("thumbnail") or {}).get("frame"): thumb(reel)
     else: print("⚠ no thumbnail.frame in script.json: run make_reel.py thumb <reel> <times> to pick one, then make_reel.py thumb <reel>")
