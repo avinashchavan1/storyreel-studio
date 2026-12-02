@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Idea bank: story ideas from the scriptures, scored for virality; the owner approves them on the Ideas page ("Claude's picks").
-   python3 scripts/idea_bank.py push            upsert every studio/ideas/*.json into the app (keeps the owner's status: approved/dropped stay)
+   python3 scripts/idea_bank.py push            upsert every studio/ideas/*.json into the app (keeps the owner's status: approved/dropped stay;
+                                                 with channel.json → "ideas": {"auto_approve": true} new ideas go straight to "approved")
    python3 scripts/idea_bank.py approved        what the owner ticked "Make this" on (make these, highest score first)
    python3 scripts/idea_bank.py top [N]         the N best waiting picks (default 15)
 Bank file: studio/ideas/<scripture slug>.json = {"scripture": "Mahabharata", "source": "...", "ideas": [
@@ -8,7 +9,7 @@ Bank file: studio/ideas/<scripture slug>.json = {"scripture": "Mahabharata", "so
 Score = weighted parts (each 0-5): surprise 25, fame 20, emotion 15, proof 15, festival 10, fit 15 → 0-100. The rubric is in studio/ideas/README.md.
 Refs in the bank are leads: every claim is still read in the text before a script is written (CLAUDE.md, accuracy first)."""
 import glob, json, os, sys, urllib.request
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import SUPA, STUDIO
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import C, SUPA, STUDIO
 W = {"surprise": 25, "fame": 20, "emotion": 15, "proof": 15, "festival": 10, "fit": 15}
 H = {"apikey": "proxy-injected", "Content-Type": "application/json"}
 
@@ -33,7 +34,9 @@ if cmd == "push":
                      "tags": [scr.lower().replace(" ", "-")], "created_by": "claude"})
     for k in range(0, len(rows), 200):
         rest("POST", "ideas?on_conflict=slug", rows[k:k + 200], prefer="resolution=merge-duplicates,return=minimal")   # status not sent: the owner's ticks stay
-    print(f"pushed {len(rows)} ideas")
+    auto = (C.get("ideas") or {}).get("auto_approve")      # channel.json → ideas.auto_approve: the owner approves every bank idea up front
+    if auto: rest("PATCH", "ideas?source=eq.claude&status=eq.new", {"status": "approved"})
+    print(f"pushed {len(rows)} ideas" + (" (all approved: channel.json → ideas.auto_approve)" if auto else ""))
 elif cmd in ("approved", "top"):
     st = "approved" if cmd == "approved" else "new"; n = int(sys.argv[2]) if len(sys.argv) > 2 else (100 if cmd == "approved" else 15)
     rows = rest("GET", f"ideas?select=slug,scripture,title,ref,score,status&source=eq.claude&status=eq.{st}&order=score.desc&limit={n}", prefer="return=representation") or []
