@@ -16,7 +16,7 @@ if src.startswith("nasa:"):
     author, lic, url = "NASA", "public domain", info["source"]
 else:
     info = json.loads(subprocess.run([sys.executable, finder, "get", src, tmp], capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1])
-    author = re.sub(r"\s+", " ", info["author"]).split(" from ")[0][:40]; lic = info["license"]; url = info["source"]
+    author = re.sub(r"\s+", " ", info["author"]).split(" from ")[0]; author = re.sub(r"^(.{6,}?)\1+$", r"\1", author)[:40]; lic = info["license"]; url = info["source"]
 im = Image.open(tmp).convert("RGB")
 if crop:
     x0, y0, x1, y1 = [float(v) for v in crop.split(",")]; W, H = im.size; im = im.crop((int(W * x0), int(H * y0), int(W * x1), int(H * y1)))
