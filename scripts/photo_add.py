@@ -23,7 +23,7 @@ if crop:
 im.save(out, quality=93)
 credit = f"{author} · {'NASA' if src.startswith('nasa:') else 'Wikimedia'} · {lic}"
 js = open(f"{d}/shots.js", encoding="utf-8").read()
-js2 = re.sub(r"(key: '%s'[^}]*?credit: )''" % re.escape(key), lambda m: m.group(1) + json.dumps(credit, ensure_ascii=False).replace('"', "'"), js, count=1)
+js2 = re.sub(r"(key: '%s'[^}]*?credit: )''" % re.escape(key), lambda m: m.group(1) + ("'" + credit.replace('\\', '\\\\').replace("'", "\\'") + "'"), js, count=1)
 open(f"{d}/shots.js", "w", encoding="utf-8").write(js2)
 s = json.load(open(f"{d}/script.json", encoding="utf-8"))
 s["media"] = [m for m in s.get("media", []) if m["file"] != f"src/proof_{key}.jpg"] + [
