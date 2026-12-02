@@ -177,7 +177,10 @@ export function useSaveCaptions() {
 }
 
 // ---------- ideas inbox ----------
-export interface Idea { id: string; body: string; tags: string[]; status: "new" | "promoted" | "dropped"; reel_id: string | null; created_by: string | null; created_at: string; updated_at: string; }
+export interface IdeaScore { surprise?: number; fame?: number; emotion?: number; festival?: number; proof?: number; fit?: number }
+export interface Idea { id: string; body: string; tags: string[]; status: "new" | "approved" | "promoted" | "dropped"; reel_id: string | null; created_by: string | null; created_at: string; updated_at: string;
+  // idea bank (Claude's picks): scripts/idea_bank.py fills these from studio/ideas/<scripture>.json
+  source?: "owner" | "claude"; slug?: string | null; scripture?: string | null; title?: string | null; hook?: string | null; ref?: string | null; score?: number | null; score_parts?: IdeaScore | null; why?: string | null; }
 export const useIdeas = () => useQuery({ queryKey: ["ideas"], queryFn: () => must<Idea[]>(supabase.from("ideas").select("*").order("created_at", { ascending: false })) });
 export function useIdeaMutations() {
   const qc = useQueryClient();
