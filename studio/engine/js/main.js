@@ -13,6 +13,7 @@ function renderFrame(n, q) {
   sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.globalAlpha = 1; sctx.globalCompositeOperation = 'source-over'; sctx.fillStyle = '#05060f'; sctx.fillRect(0, 0, W, H);
   if (TL.short && sh.cta && TL.cta_over_art && i > 0) ctaOverArt(sctx, u, p, sh, t, post, TL.shots[i - 1]);   // SHORT40: no end card
   else SHOTS[sh.id](sctx, u, p, sh, t, post);
+  if (TL.short && sh.quote && sh.quote.lines && !post.isBand) { post.isBand = true; post.ui = bandUI(u, sh, sh.quote); }   // a verse on a story shot: the band over its own art
   if (TL.short && i > 0 && !sh.cta && !post.isBand) post.ui = null;   // SHORT40 (owner): big title words only on the hook; then characters + captions
   sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.globalAlpha = 1;
   // gouache finish: rough painted edges (boiling on threes), brush drag, paper grain, vignette
