@@ -75,7 +75,7 @@ function Preview({ preview, poster, wide }: { preview?: FileRow; poster?: FileRo
   const p = useMediaUrl(poster);
   if (!preview) return <div className={`grid ${asp} w-full place-items-center rounded-2xl border border-dashed border-parchment-deep text-sm text-ink-soft dark:border-night-700`}>No video yet</div>;
   if (v.isLoading) return <div className={`${asp} w-full animate-pulse rounded-2xl bg-night-800`} />;
-  return <video controls playsInline preload="metadata" poster={p.data ?? undefined} src={v.data ?? undefined} className={`${asp} w-full rounded-2xl bg-black`} />;
+  return <video controls loop playsInline preload="metadata" poster={p.data ?? undefined} src={v.data ?? undefined} className={`${asp} w-full rounded-2xl bg-black`} />;
 }
 
 function YouTubeCover({ r }: { r: Reel }) {

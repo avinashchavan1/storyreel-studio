@@ -150,6 +150,7 @@ function slokaSource(ctx, u, p, sh, t, post, S) {
 // Quote card for a later source's exact words (Ramcharitmanas, Chalisa...). u = seconds since the quote started.
 // Q = { source: 'LATER RETELLING', ref: 'CHAPTER 101.3', lines: [2 Devanagari lines], translit, en, enAt (s, when the translation appears) }
 function quoteCard(ctx, u, sh, t, post, Q) {
+  if (typeof TL !== 'undefined' && TL.short) return quoteBand(ctx, u, sh, t, post, Q);   // SHORT40: characters stay on screen, the verse is a slim band
   const bg = ensureScene('ms', buildManuscript), cam = { z: lerp(1.03, 1.1, Math.min(1, u / 8)), y: 10 };
   drawLayer(ctx, cam, bg.bg); withCam(ctx, cam, 0.8, c => { glow(c, 540, 700, 560, '#ffd890', 0.12); flame(c, bg.lamp[0], bg.lamp[1], 26, t, 3); });
   ctx.fillStyle = rgba('#05061a', 0.45); ctx.fillRect(0, 0, W, H);
@@ -173,8 +174,26 @@ function ctaButton(c, u, at = 0.9, y = 1560) {
 function ctaOverArt(ctx, u, p, sh, t, post, prev) {
   if (prev && SHOTS[prev.id]) { SHOTS[prev.id](ctx, prev.dur - 0.05, 0.999, prev, t, post); }
   ctx.fillStyle = rgba('#05061a', 0.25 * ease(u, 0, 0.4)); ctx.fillRect(0, 0, W, H);
-  const lp = ease(u, sh.dur - 0.55, sh.dur - 0.05);   // loop: the last half-second dissolves into the hook's opening art, so a replay is seamless
+  const lp = ease(u, sh.dur - 1.05, sh.dur - 0.05);   // loop: a full second of dissolve into the opening frame   // loop: the last half-second dissolves into the hook's opening art, so a replay is seamless
+  let hookUi = null;
   if (lp > 0 && TL.shots[0] && SHOTS[TL.shots[0].id]) { if (!ctaOverArt.buf) ctaOverArt.buf = mk(W, H); const b = ctaOverArt.buf.getContext('2d'); b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.fillStyle = '#05060f'; b.fillRect(0, 0, W, H);
-    SHOTS[TL.shots[0].id](b, 0.02, 0, TL.shots[0], t, {}); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = lp; ctx.drawImage(ctaOverArt.buf, 0, 0); ctx.restore(); }
-  const prevUi = post.ui; post.ui = c => { if (prevUi && u < 0.3) prevUi(c); if (lp < 0.4) { ctaButton(c, u, 0.15, 1180); const handles = CTA.handles_line || SERIES.handles_line; if (handles) [].concat(handles).forEach((l, i) => text(c, l, 540, 1300 + i * 44, { size: 30, font: 'Montserrat', weight: 700, color: C_IVORY, ls: 2, alpha: ease(u, 0.4, 0.8) * (1 - lp / 0.4), stroke: 5 })); } };
+    const fp = {}; SHOTS[TL.shots[0].id](b, 0.0, 0, TL.shots[0], t, fp); hookUi = fp.ui; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = lp; ctx.drawImage(ctaOverArt.buf, 0, 0); ctx.restore(); }
+  const prevUi = post.ui; post.ui = c => { if (prevUi && u < 0.3) prevUi(c); if (hookUi && lp > 0) { window.UI_ALPHA = lp; try { hookUi(c); } finally { window.UI_ALPHA = 1; } } if (lp < 0.4) { ctaButton(c, u, 0.15, 1180); const handles = CTA.handles_line || SERIES.handles_line; if (handles) [].concat(handles).forEach((l, i) => text(c, l, 540, 1300 + i * 44, { size: 30, font: 'Montserrat', weight: 700, color: C_IVORY, ls: 2, alpha: ease(u, 0.4, 0.8) * (1 - lp / 0.4), stroke: 5 })); } };
+}
+
+// SHORT40 verse band (owner, Dec 3 2026: "too many verses on screen ... video full of characters"): the previous story shot keeps
+// playing behind, and for ~4 s a slim band near the bottom carries ONE Devanagari line + the reference. Full verse: description + pinned comment.
+function quoteBand(ctx, u, sh, t, post, Q) {
+  const i = TL.shots.findIndex(x => x.id === sh.id); let prev = null;
+  for (let k = i - 1; k >= 0; k--) { if (!TL.shots[k].quote && SHOTS[TL.shots[k].id]) { prev = TL.shots[k]; break; } }
+  const bd = (TL.backdrop || {})[String(sh.id)]; if (bd && SHOTS[bd]) prev = { id: bd, dur: 0.05, start: 0, vStart: 0, speech: 0, env: [], sent: [0], en: '' };
+  if (prev && !quoteBand.busy) { quoteBand.busy = true; try { SHOTS[prev.id](ctx, bd ? 1.5 + u : Math.max(0, prev.dur - 0.05) + u * 0.25, bd ? 0.5 : 0.999, prev, t, {}); } finally { quoteBand.busy = false; } } else { ctx.fillStyle = '#0a0814'; ctx.fillRect(0, 0, W, H); }
+  post.isBand = true;
+  post.ui = c => {
+    const a = Math.min(ease(u, 0.15, 0.45), 1 - ease(u, Math.min(sh.dur - 0.3, 4.4), Math.min(sh.dur, 4.8))); if (a <= 0) return;
+    const y0 = 1560, h = 150; c.save(); c.globalAlpha = a; const g = c.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, 'rgba(5,6,22,0.0)'); g.addColorStop(0.18, 'rgba(5,6,22,0.78)'); g.addColorStop(1, 'rgba(5,6,22,0.86)');
+    c.fillStyle = g; c.fillRect(0, y0, W, h); c.fillStyle = rgba(C_GOLD, 0.8); c.fillRect(140, y0 + 26, W - 280, 2); c.restore();
+    textFit(c, (Q.lines[0] || '').replace(/\s*[।॥|]+\s*$/, ''), 540, y0 + 84, { size: 50, font: 'Mukta', weight: 700, color: C_GOLD, alpha: a, stroke: 6, shadow: 16 }, 960);
+    text(c, (Q.source + ' · ' + Q.ref.split(' · ')[0]).toUpperCase(), 540, y0 + 128, { size: 26, font: 'Montserrat', weight: 800, color: C_IVORY, ls: 4, alpha: a, stroke: 4, shadow: 10 });
+  };
 }

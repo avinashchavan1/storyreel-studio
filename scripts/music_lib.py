@@ -78,7 +78,7 @@ def use(code, style=None, track=None, avoid=()):
 def short(code, style="epic_pulse", track=None):
     """SHORT40 (owner, Dec 3 2026): ONE library track for a short cut, fitted to src/timeline_short.json → audio/score_short.mp3
     (starts where the track is already at full energy; build_audio uses it when SHORT=1)."""
-    reel = os.path.join(REELS, code); tl = json.load(open(os.path.join(reel, "src", "timeline_short.json"), encoding="utf-8")); need = tl["total"]
+    reel = os.path.join(REELS, code); tl = json.load(open(os.path.join(reel, "src", "timeline_short.json"), encoding="utf-8")); need = tl["total"] + 1.0   # cover the mix's tail too (no gap at the very end)
     m = load(); pool = [t for t in m["tracks"] if t["style"] == style and (not track or t["name"] == track)]
     if not pool: sys.exit(f"no {style} track in the library")
     t = max(pool, key=lambda t: t["seconds"]); src = fetch(t); b = body_start(src) if t["seconds"] - need > 8 else 0.0

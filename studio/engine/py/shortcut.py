@@ -6,7 +6,8 @@ script.json:
             "units": {"6": [1], "8": [0]},     for these shots keep only these narration units (0-based)
             "en": {"6": "…", "8": "…"},        English subtitle for a trimmed shot (must match what is still said)
             "tight": true,                     SHORT40: shorter lead/tail on every shot
-            "cta_over_art": true}              SHORT40: the CTA line plays over the last story shot (no end card)
+            "cta_over_art": true,              SHORT40: the CTA line plays over the last story shot (no end card)
+            "backdrop": {"9": 8}}              SHORT40: behind verse shot 9's band, play story shot 8's art (even if 8 is dropped)
 
 Writes src/timeline_short.json and audio/proc/sXX_short.wav (+ sXXy_short.wav for the YouTube call to action).
 No new voice is generated: it re-times the picked takes."""
@@ -55,7 +56,7 @@ for s in tl["shots"]:
     if str(s["id"]) in spec.get("en", {}): e["en"] = spec["en"][str(s["id"])]   # SHORT40: captions for shots that had none (muted viewers)
     e["start"] = round(t, 4); e["vStart"] = round(t + lead, 4); e["aStart"] = round(t + lead, 4)
     shots.append(e); t += e["dur"]
-out = dict(tl, shots=shots, total=round(t, 4), short=True, cta_over_art=bool(spec.get("cta_over_art")))
+out = dict(tl, shots=shots, total=round(t, 4), short=True, cta_over_art=bool(spec.get("cta_over_art")), backdrop={str(k): v for k, v in (spec.get("backdrop") or {}).items()})   # verse shot id -> the story shot whose art plays behind its band
 json.dump(out, open(os.path.join(ROOT, "src", "timeline_short.json"), "w"), ensure_ascii=False, indent=1)
 print(f"short cut: {len(shots)} of {len(tl['shots'])} shots, {t:.1f}s (full {tl['total']:.1f}s) -> src/timeline_short.json")
 for e in shots: print(f"  s{e['id']:02d} {e['start']:6.2f} +{e['dur']:5.2f}  {(e.get('en') or '')[:70]}")
