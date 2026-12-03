@@ -188,12 +188,17 @@ function quoteBand(ctx, u, sh, t, post, Q) {
   for (let k = i - 1; k >= 0; k--) { if (!TL.shots[k].quote && SHOTS[TL.shots[k].id]) { prev = TL.shots[k]; break; } }
   const bd = (TL.backdrop || {})[String(sh.id)]; if (bd && SHOTS[bd]) prev = { id: bd, dur: 0.05, start: 0, vStart: 0, speech: 0, env: [], sent: [0], en: '' };
   if (prev && !quoteBand.busy) { quoteBand.busy = true; try { SHOTS[prev.id](ctx, bd ? 1.5 + u : Math.max(0, prev.dur - 0.05) + u * 0.25, bd ? 0.5 : 0.999, prev, t, {}); } finally { quoteBand.busy = false; } } else { ctx.fillStyle = '#0a0814'; ctx.fillRect(0, 0, W, H); }
-  post.isBand = true;
-  post.ui = c => {
+  post.isBand = true; post.ui = bandUI(u, sh, Q);
+}
+
+
+// the SHORT40 verse band itself (one Devanagari line + the reference, ~4 s near the bottom); used by quoteBand and, in a short,
+// by main.js for any shot whose script carries a "quote" but draws its own scene
+function bandUI(u, sh, Q) { return c => {
     const a = Math.min(ease(u, 0.15, 0.45), 1 - ease(u, Math.min(sh.dur - 0.3, 4.4), Math.min(sh.dur, 4.8))); if (a <= 0) return;
     const y0 = 1560, h = 150; c.save(); c.globalAlpha = a; const g = c.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, 'rgba(5,6,22,0.0)'); g.addColorStop(0.18, 'rgba(5,6,22,0.78)'); g.addColorStop(1, 'rgba(5,6,22,0.86)');
     c.fillStyle = g; c.fillRect(0, y0, W, h); c.fillStyle = rgba(C_GOLD, 0.8); c.fillRect(140, y0 + 26, W - 280, 2); c.restore();
-    textFit(c, (Q.lines[0] || '').replace(/\s*[।॥|]+\s*$/, ''), 540, y0 + 84, { size: 50, font: 'Mukta', weight: 700, color: C_GOLD, alpha: a, stroke: 6, shadow: 16 }, 960);
+    textFit(c, (Q.band || Q.lines[0] || '').replace(/\s*[।॥|]+\s*$/, ''), 540, y0 + 84, { size: 50, font: 'Mukta', weight: 700, color: C_GOLD, alpha: a, stroke: 6, shadow: 16 }, 960);
     text(c, (Q.source + ' · ' + Q.ref.split(' · ')[0]).toUpperCase(), 540, y0 + 128, { size: 26, font: 'Montserrat', weight: 800, color: C_IVORY, ls: 4, alpha: a, stroke: 4, shadow: 10 });
   };
 }
