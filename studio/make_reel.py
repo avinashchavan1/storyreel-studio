@@ -58,6 +58,17 @@ def check(reel):
                 lb = "".join(f"(?<!{re.escape(x)})" for x in pre)
                 if re.search(r"(?<![\u0900-\u097F])" + lb + re.escape(nm) + r"(?![\u0900-\u097F])", txt):
                     probs.append(f"shot {sh['id']}: {v} uses the bare name '{nm}' — use {adr.get('forms', {}).get(v, adr.get('forms', {}).get('default', 'an honorific'))}")
+    nh = ser_.get("narrator_honorifics") or {}                # owner, Dec 3 2026: the narrator never says a deity's bare name (माता सीता, श्रीराम...)
+    for sh in s["shots"]:
+        if sh.get("voice") != "narrator": continue
+        for ui, u in enumerate(sh.get("units") or []):
+            txt = u if isinstance(u, str) else u.get("say", "")
+            if ui == sh.get("sloka_unit") or ("॥" in txt or "।" in txt.strip()[:-1] and re.search(r"[ःँ]\s", txt) and sh.get("quote")): continue   # Sanskrit / quoted verse stays as written
+            for nm, good in (nh.get("map") or {}).items():
+                for m in re.finditer(r"(?<![\u0900-\u097F])" + re.escape(nm) + r"(?![\u0900-\u097F])", txt):
+                    before, after = txt[:m.start()].rstrip(), txt[m.end():].lstrip()
+                    if any(before.endswith(x) for x in nh.get("ok_before", [])) or any(after.startswith(x) for x in nh.get("ok_after", [])): continue
+                    probs.append(f"shot {sh['id']} unit {ui}: the narrator says the bare name '{nm}' — say '{good}'")
     CALM = {"softly", "warmly", "curious", "serious", "thoughtfully", "pause", "sadly", "gently", "whispers"}   # the narrator is a calm storyteller: no shouting
     EXPRESSIVE = {"reverently", "solemnly", "chanting", "with devotion", "with deep devotion", "slowly", "expressively", "majestically", "with feeling"}   # śloka line only (sloka_unit); the pitch guard still drops shouted takes
     ENERGY = {"excited", "dramatically", "intense", "energetic", "urgently", "with energy"}   # narration_energy test: hook + reveal only

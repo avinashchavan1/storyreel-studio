@@ -137,12 +137,16 @@ def frames(logs):
         if m: d, t = map(int, m[-1]); done += d; total += t
     return done, total
 
-def reel_dir(studio, code): return os.path.join(studio, "series", SID, "reels", code)
+SHORT = "--short" in sys.argv          # SHORT40 re-cuts (make_reel.py short): follow lossless_short/ and the <ID>_*_SHORT.mp4 masters
+if SHORT: sys.argv.remove("--short")
+def reel_dir(studio, code):
+    from channel import series_of
+    return os.path.join(studio, "series", series_of(code) or SID, "reels", code)
 def title_of(studio, code):
     try: return json.load(open(os.path.join(reel_dir(studio, code), "src", "script.json"), encoding="utf-8"))["title"]
     except Exception: return code
 def secs_of(studio, code):
-    try: return json.load(open(os.path.join(reel_dir(studio, code), "src", "timeline.json")))["total"]
+    try: return json.load(open(os.path.join(reel_dir(studio, code), "src", "timeline_short.json" if SHORT else "timeline.json")))["total"]
     except Exception: return 100.0
 def fresh(f, mix):      # an output counts as done only if newer than the reel's current sound mix
     return os.path.exists(f) and (not os.path.exists(mix) or os.path.getmtime(f) > os.path.getmtime(mix))
@@ -164,8 +168,8 @@ def plan_progress(folder, key, mix):
 
 def phase_of(studio, code):
     """(phase key, done fraction 0..1, detail) for one reel, read from its out/ folder; ('done', 1, '') when both masters exist."""
-    R = reel_dir(studio, code); out = os.path.join(R, "out"); mix = os.path.join(R, "audio", "mix.wav"); ll = os.path.join(out, "lossless")
-    yt, ig, final = (os.path.join(out, f"{code}_{k}.mp4") for k in ("YOUTUBE_MASTER", "INSTAGRAM_MASTER", "final"))
+    R = reel_dir(studio, code); out = os.path.join(R, "out"); sfx = "_short" if SHORT else ""; mix = os.path.join(R, "audio", f"mix{sfx}.wav"); ll = os.path.join(out, "lossless" + sfx)
+    yt, ig, final = (os.path.join(out, f"{code}_{k}.mp4") for k in (("YOUTUBE_SHORT", "INSTAGRAM_SHORT", "final_short") if SHORT else ("YOUTUBE_MASTER", "INSTAGRAM_MASTER", "final")))
     if fresh(yt, mix) and fresh(ig, mix) and os.path.exists(ig + ".done") and os.path.exists(yt + ".done") and not os.path.isdir(ll): return "done", 1.0, ""
     secs = secs_of(studio, code)
     def since(marks):   # how far into an encode we are: time since the previous phase finished, against its usual length
@@ -179,7 +183,7 @@ def phase_of(studio, code):
         if not (fresh(ig, mix) and os.path.exists(ig + ".done")):
             COST_PH[0] = COST["instagram"]; return "instagram", since(glob.glob(os.path.join(ll, "*.mkv.done"))), "1080p, best quality (time left is estimated: no frame counter while compressing)"
         COST_PH[0] = COST["youtube"]; return "youtube", since([ig + ".done"]), "2160×3840, best quality (time left is estimated: no frame counter while compressing)"
-    if fresh(final, mix): return "lossless", 0.0, "starting the lossless renderer"
+    if fresh(final, mix) or (SHORT and os.path.exists(mix)): return "lossless", 0.0, "starting the lossless renderer"
     pp = plan_progress(out, "preview", mix)
     if pp:
         d, t, nd, n = pp

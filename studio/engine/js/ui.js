@@ -2,7 +2,7 @@
 const P_ = (typeof SERIES !== 'undefined' && SERIES.palette) || {}; const C_GOLD = P_.gold || '#f6c244', C_IVORY = P_.ivory || '#fbf3df', C_RED = P_.red || '#c81e1e', C_INK = P_.ink || '#07061a';
 function text(ctx, str, x, y, o = {}) {
   const { size = 60, font = 'Cinzel', weight = 800, color = C_IVORY, align = 'center', ls = 0, alpha = 1, stroke = 0, strokeCol = C_INK, shadow = 18, italic = false } = o;
-  ctx.save(); ctx.globalAlpha = alpha; ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.letterSpacing = ls + 'px'; ctx.lineJoin = 'round';
+  ctx.save(); ctx.globalAlpha = alpha * (typeof UI_ALPHA === 'number' ? UI_ALPHA : 1); ctx.font = `${italic ? 'italic ' : ''}${weight} ${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.letterSpacing = ls + 'px'; ctx.lineJoin = 'round';
   if (shadow) { ctx.shadowColor = 'rgba(3,3,14,0.85)'; ctx.shadowBlur = shadow; ctx.shadowOffsetY = 3; }
   if (stroke) { ctx.strokeStyle = strokeCol; ctx.lineWidth = stroke; ctx.strokeText(str, x, y); }
   ctx.fillStyle = color; ctx.fillText(str, x, y); ctx.restore();
