@@ -150,15 +150,16 @@ else: default_bed()
 # Same loudness as the synthesized bed the mix was tuned for; still ducked under every line; sfx (sound.py) stay.
 # script.json → score.file wins (a re-score writes score.mp3 next to an older score.wav; lesson Nov 28 2026)
 _sf = os.path.basename(json.load(open(os.path.join(ROOT, "src", "script.json"), encoding="utf-8")).get("score", {}).get("file") or "")
+if SHORT and os.path.exists(os.path.join(ROOT, "audio", "score_short.mp3")): _sf = "score_short.mp3"   # SHORT40: one track fitted to the short cut (music_lib.py short)
 for _f in ([_sf] if _sf and os.path.exists(os.path.join(ROOT, "audio", _sf)) else ["score.wav", "score.mp3"]):
     _p = os.path.join(ROOT, "audio", _f)
     if not os.path.exists(_p): continue
-    _off = float(json.load(open(os.path.join(ROOT, "src", "script.json"), encoding="utf-8")).get("score", {}).get("offset_s", 0))   # skip a quiet intro
+    _off = 0.0 if _f == "score_short.mp3" else float(json.load(open(os.path.join(ROOT, "src", "script.json"), encoding="utf-8")).get("score", {}).get("offset_s", 0))   # skip a quiet intro
     _raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", str(_off), "-i", _p, "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
     _sc = np.frombuffer(_raw, dtype=np.float32).astype(np.float64).reshape(-1, 2)
     _L = min(len(_sc), N); _sc = np.concatenate([_sc[:_L], np.zeros((N - _L, 2))]); _sc[: int(0.25 * SR)] *= np.linspace(0, 1, int(0.25 * SR))[:, None]
     _ref = np.sqrt(np.mean(music ** 2)); _ref = _ref if _ref > 1e-5 else 0.05
-    _sc = _sc / (np.sqrt(np.mean(_sc[: min(_L, int(TOTAL * SR))] ** 2)) + 1e-9) * _ref * float(json.load(open(os.path.join(ROOT, "src", "script.json"), encoding="utf-8")).get("score", {}).get("gain", 1.0))
+    _sc = _sc / (np.sqrt(np.mean(_sc[: min(_L, int(TOTAL * SR))] ** 2)) + 1e-9) * _ref * (float((json.load(open(os.path.join(ROOT, "src", "script.json"), encoding="utf-8")).get("short") or {}).get("score_gain", 2.0)) if _f == "score_short.mp3" else float(json.load(open(os.path.join(ROOT, "src", "script.json"), encoding="utf-8")).get("score", {}).get("gain", 1.0)))   # SHORT40: the one dense track sits ~1 dB lower
     if _L < N:   # score shorter than the reel: crossfade (2 s) into the synthesized bed so the end card is never silent
         _x = max(0, _L - 2 * SR); _w = np.ones(N); _w[_x:_L] = np.linspace(1, 0, _L - _x); _w[_L:] = 0
         _sc = _sc * _w[:, None] + music * (1 - _w)[:, None]

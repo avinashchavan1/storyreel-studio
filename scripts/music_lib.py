@@ -5,6 +5,7 @@
   python3 scripts/music_lib.py add <style> <name> <file.mp3> [--note "..."]   # add a track (uploads to the HF masters repo)
   python3 scripts/music_lib.py pull                                   # download every track into the local cache
   python3 scripts/music_lib.py use <ID> [style] [--track NAME] [--avoid NAME,...]   # fit a track to the reel → audio/score.mp3
+  python3 scripts/music_lib.py short <ID> [style]            # SHORT40: one track fitted to the short cut → audio/score_short.mp3
   python3 scripts/music_lib.py use <ID> --cues "1:epic_pulse,3:night_mystery,9:heroic_strings"   # a music PLAN by shot (see below)
   python3 scripts/music_lib.py compose <style> [seconds]             # one new ElevenLabs take for a style (~2k credits), added as a track
 
@@ -74,6 +75,21 @@ def use(code, style=None, track=None, avoid=()):
     json.dump(s, open(sp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     t["used_by"].append(code); save(m); print(f"{code}: {style}/{t['name']} ({t['seconds']:.0f} s) → {need:.0f} s · now run: make_reel.py audio")
 
+def short(code, style="epic_pulse", track=None):
+    """SHORT40 (owner, Dec 3 2026): ONE library track for a short cut, fitted to src/timeline_short.json → audio/score_short.mp3
+    (starts where the track is already at full energy; build_audio uses it when SHORT=1)."""
+    reel = os.path.join(REELS, code); tl = json.load(open(os.path.join(reel, "src", "timeline_short.json"), encoding="utf-8")); need = tl["total"]
+    m = load(); pool = [t for t in m["tracks"] if t["style"] == style and (not track or t["name"] == track)]
+    if not pool: sys.exit(f"no {style} track in the library")
+    t = max(pool, key=lambda t: t["seconds"]); src = fetch(t); b = body_start(src) if t["seconds"] - need > 8 else 0.0
+    out = os.path.join(reel, "audio", "score_short.mp3")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-ss", f"{b:.2f}", "-i", src, "-af", f"atrim=0:{need:.2f},afade=t=in:d=0.3,afade=t=out:st={max(0, need - 1.5):.2f}:d=1.5",
+                    "-c:a", "libmp3lame", "-b:a", "192k", out], check=True)
+    sp = os.path.join(reel, "src", "script.json"); sj = json.load(open(sp, encoding="utf-8")); sj.setdefault("short", {})["score"] = {"style": style, "track": t["name"], "from_s": round(b, 1)}
+    json.dump(sj, open(sp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if code not in t["used_by"]: t["used_by"].append(code); save(m)
+    print(f"{code} short: {style}/{t['name']} from {b:.1f}s → {need:.1f}s audio/score_short.mp3")
+
 def body_start(p):
     """first second where the track reaches its working level (within 6 dB of its median), so a style entering mid-reel lands with energy"""
     import numpy as np
@@ -139,5 +155,6 @@ if __name__ == "__main__":
         cs = [{"shot": int(x.split(":")[0]), "style": x.split(":")[1]} for x in a.cues.split(",")] if a.cues else json.load(open(os.path.join(REELS, a.args[0], "src", "script.json"), encoding="utf-8"))["score"]["cues"]
         cued(a.args[0], cs, [x for x in a.avoid.split(",") if x])
     elif a.cmd == "use": use(a.args[0], a.args[1] if len(a.args) > 1 else None, a.track, [x for x in a.avoid.split(",") if x])
+    elif a.cmd == "short": short(a.args[0], a.args[1] if len(a.args) > 1 else "epic_pulse", a.track)
     elif a.cmd == "compose": compose(a.args[0], int(a.args[1]) if len(a.args) > 1 else 150)
     else: sys.exit(__doc__)
