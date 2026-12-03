@@ -8,7 +8,8 @@ script.json:
                 "stamp": "NOT IN THE TEXT",                  optional red stamp: the answer (myth-busters)
                 "line": "No line. No spell. Just a prayer.",            the payoff, in gold
                 "badge": "Source · Book 3.42–47",           the verses the reel proves it with
-                "art_shift": 0}                                         optional: push the art down (px) so faces clear the title
+                "art_shift": 0,                                         optional: push the art down (px) so faces clear the title
+                "zoom": 1.3, "focus": [540, 1100]}                      optional: faces large (zoom into the art around focus, px)
 English is the main language for every written word (covers included); the narration stays Hindi.
 Layout keeps every word inside the Instagram profile-grid crop (centre 1080x1440) and above the Reels UI."""
 import json, os, subprocess, sys
@@ -69,6 +70,9 @@ def diya(d, cx, cy, s, col):
     d.polygon([(cx, cy - s * 1.25), (cx + s * 0.32, cy - s * 0.55), (cx, cy - s * 0.25), (cx - s * 0.32, cy - s * 0.55)], fill=col)
 
 img = clean_frame().resize((W, H), Image.LANCZOS)
+if T.get("zoom", 1) > 1:              # SHORT40 covers (owner, Dec 3 2026): faces large. zoom into the art around focus [x, y] (px, 1080x1920)
+    z = float(T["zoom"]); fx, fy = T.get("focus", [W / 2, H * 0.55]); cw, ch_ = W / z, H / z
+    x0 = min(max(0, fx - cw / 2), W - cw); y0 = min(max(0, fy - ch_ / 2), H - ch_); img = img.crop((int(x0), int(y0), int(x0 + cw), int(y0 + ch_))).resize((W, H), Image.LANCZOS)
 if T.get("art_shift", 0) < 0:      # pull the art UP (figures low in the frame would sit under the payoff line); ground gradient fills the bottom
     up = -int(T["art_shift"]); src = img; img = Image.new("RGBA", (W, H)); img.alpha_composite(src.crop((0, up, W, H)), (0, 0))
     bot = np.array(src.crop((0, H - 12, W, H)).convert("RGB")).reshape(-1, 3).mean(0); band = Image.new("RGBA", (W, up)); bd = ImageDraw.Draw(band)

@@ -71,6 +71,8 @@ ORDER = ["idea", "researching", "scripted", "voiced", "rendered", "review", "app
 for code, stage in STAGE.items():
     s = json.load(open(os.path.join(SER, "reels", code, "src", "script.json"), encoding="utf-8"))
     tlp = os.path.join(SER, "reels", code, "src", "timeline.json"); tl = json.load(open(tlp)) if os.path.exists(tlp) else {}
+    _tls = os.path.join(SER, "reels", code, "src", "timeline_short.json")   # SHORT40: the short cut is the posted video once its masters exist
+    if s.get("short") and os.path.exists(_tls) and os.path.exists(os.path.join(SER, "reels", code, "out", f"{code}_INSTAGRAM_SHORT.mp4")): tl = json.load(open(_tls))
     rowp = os.path.join(ST, "publish", "desk", "rows", code + ".json"); caps = json.load(open(rowp))["captions"] if os.path.exists(rowp) else {}
     rendered = stage not in ("idea", "researching", "scripted", "voiced")
     cur = api("GET", f"reels?select=id,stage,captions&series_id=eq.{SID}&code=eq.{code}") or [{}]

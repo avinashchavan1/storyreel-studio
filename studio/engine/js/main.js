@@ -11,14 +11,15 @@ function renderFrame(n, q) {
   const t = n / FPS; let i = TL.shots.findIndex(s => t < s.start + s.dur - 1e-6); if (i < 0) i = TL.shots.length - 1;
   const sh = TL.shots[i], u = t - sh.start, p = clamp(u / sh.dur), post = { sat: 1, flash: 0 };
   sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.globalAlpha = 1; sctx.globalCompositeOperation = 'source-over'; sctx.fillStyle = '#05060f'; sctx.fillRect(0, 0, W, H);
-  SHOTS[sh.id](sctx, u, p, sh, t, post);
+  if (TL.short && sh.cta && TL.cta_over_art && i > 0) ctaOverArt(sctx, u, p, sh, t, post, TL.shots[i - 1]);   // SHORT40: no end card
+  else SHOTS[sh.id](sctx, u, p, sh, t, post);
   sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.globalAlpha = 1;
   // gouache finish: rough painted edges (boiling on threes), brush drag, paper grain, vignette
   const k = Math.floor(n / 3) % 3;
   fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalAlpha = 1; fctx.globalCompositeOperation = 'source-over';
   const cr = post.crop || CROP;   // window into the world (tall: the whole world)
   // optional camera (a series may define FX_CAM(sh, u, i, t) → { z, dx, dy, rot }: push-ins, drift, punches, whip-ins on the art only)
-  const cam = typeof FX_CAM === 'function' ? FX_CAM(sh, u, i, t) : null;
+  const cam = typeof FX_CAM === 'function' ? FX_CAM(sh, u, i, t) : (TL.short && FW <= FH ? shortCam(sh, u, i) : null);   // SHORT40: a visual beat every 2.4 s
   if (cam) { fctx.save(); fctx.translate(FW / 2 + (cam.dx || 0), FH / 2 + (cam.dy || 0)); fctx.rotate(cam.rot || 0); fctx.scale(cam.z || 1, cam.z || 1); fctx.translate(-FW / 2, -FH / 2); }
   fctx.filter = `url(#rough${k})` + (post.sat !== 1 ? ` saturate(${post.sat})` : ''); fctx.drawImage(scene, cr.x, cr.y, FW, FH, -10, -18, FW + 20, FH + 36); fctx.filter = 'none';
   if (cam) fctx.restore();
@@ -39,5 +40,12 @@ function renderFrame(n, q) {
     if (typeof FX_UI === 'function') FX_UI(fctx, sh, u, t, i, TL);   // series overlay on top: progress bar, beat sparkles, ...
   }
   return fin.toDataURL('image/jpeg', q || 0.92);
+}
+// SHORT40 (owner, Dec 3 2026): a visual change every 2-3 s on the art only (cards and captions stay put): every 2.4 s a quick
+// push-in to the next zoom step (1.00 / 1.07 / 1.14) with a small sideways drift, eased over the first 0.5 s of the beat
+function shortCam(sh, u, i) {
+  const B = 2.4, k = Math.floor(u / B), f = (u - k * B), e = easeOut(clamp(f / 0.5)), step = n => 1 + 0.07 * ((n + i) % 3);
+  const z = k === 0 ? step(0) + 0.015 * (u / B) : lerp(step(k - 1), step(k), e) + 0.012 * (f / B);
+  const side = ((k + i) % 2 ? 1 : -1); return { z, dx: side * 16 * (k === 0 ? 0 : e), dy: -8 * (k === 0 ? 0 : e) };
 }
 init().catch(e => console.log('INIT ERROR', e.message, e.stack));

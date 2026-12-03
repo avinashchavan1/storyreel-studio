@@ -83,9 +83,7 @@ function endCard(ctx, u, p, sh, t, post) {
     const w = 300 * ease(u, 0.5, 1.0); c.fillStyle = rgba(C_IVORY, 0.85); c.fillRect(540 - w, 528, w * 2, 3);
     if (SERIES.series_name) { const q = ease(u, 0.3, 0.8); text(c, SERIES.series_name + ' SERIES', 540, 210, { size: 34, font: 'Montserrat', weight: 800, color: C_IVORY, ls: 8, alpha: q, stroke: 6 }); c.fillStyle = rgba(C_GOLD, 0.8 * q); c.fillRect(380, 232, 320, 3); }
     text(c, SERIES.tagline, 540, 598, { size: 39, font: 'Montserrat', weight: 600, italic: true, color: C_IVORY, alpha: ease(u, 0.6, 1.1), stroke: 6 });
-    const b = backOut(map(u, 0.9, 1.35)); if (b > 0) { const pu = 1 + Math.sin(u * 5) * 0.025; c.save(); c.translate(540, 1560); c.scale(b * pu, b * pu); c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 26; c.shadowOffsetY = 8; const label = CTA.button, fsz = label.length > 7 ? 50 : 56; c.font = `800 ${fsz}px Montserrat`; c.letterSpacing = '7px'; const tw = c.measureText(label).width, bw = Math.max(460, tw + 200), x0 = -bw / 2;
-      c.fillStyle = C_RED; c.beginPath(); c.roundRect(x0, -62, bw, 124, 62); c.fill(); c.shadowColor = 'transparent'; c.strokeStyle = C_GOLD; c.lineWidth = 5; c.stroke();
-      c.fillStyle = C_IVORY; c.fillRect(x0 + 40, -5, 44, 10); c.fillRect(x0 + 57, -22, 10, 44); text(c, label, x0 + 104 + tw / 2, fsz * 0.36, { size: fsz, font: 'Montserrat', weight: 800, color: C_IVORY, ls: 7, shadow: 0 }); c.restore(); }
+    ctaButton(c, u, 0.9);
     const handles = CTA.handles_line || SERIES.handles_line;
     if (handles) [].concat(handles).forEach((l, i) => text(c, l, 540, 1680 + i * 44, { size: 30, font: 'Montserrat', weight: 700, color: C_IVORY, ls: 2, alpha: ease(u, 1.1, 1.6), stroke: 5 }));
   };
@@ -163,4 +161,20 @@ function quoteCard(ctx, u, sh, t, post, Q) {
     const at = Q.enAt || 3.5, q2 = ease(u, at, at + 0.45); if (q2 > 0) { const w = Q.en.split(' '), h = Math.ceil(w.length / 2);
       [w.slice(0, h).join(' '), w.slice(h).join(' ')].forEach((l, i) => textFit(c, l, 540, 905 + i * 60, { size: 44, font: 'Montserrat', weight: 800, color: C_IVORY, alpha: q2, stroke: 6, shadow: 20 }, 960)); }
   };
+}
+
+// the FOLLOW / SUBSCRIBE button (CTA.button follows the platform), popping in at `at` seconds into the shot, centred at y
+function ctaButton(c, u, at = 0.9, y = 1560) {
+  const b = backOut(map(u, at, at + 0.45)); if (b > 0) { const pu = 1 + Math.sin(u * 5) * 0.025; c.save(); c.translate(540, y); c.scale(b * pu, b * pu); c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = 26; c.shadowOffsetY = 8; const label = CTA.button, fsz = label.length > 7 ? 50 : 56; c.font = `800 ${fsz}px Montserrat`; c.letterSpacing = '7px'; const tw = c.measureText(label).width, bw = Math.max(460, tw + 200), x0 = -bw / 2;
+      c.fillStyle = C_RED; c.beginPath(); c.roundRect(x0, -62, bw, 124, 62); c.fill(); c.shadowColor = 'transparent'; c.strokeStyle = C_GOLD; c.lineWidth = 5; c.stroke();
+      c.fillStyle = C_IVORY; c.fillRect(x0 + 40, -5, 44, 10); c.fillRect(x0 + 57, -22, 10, 44); text(c, label, x0 + 104 + tw / 2, fsz * 0.36, { size: fsz, font: 'Montserrat', weight: 800, color: C_IVORY, ls: 7, shadow: 0 }); c.restore(); }
+}
+// SHORT40 ending (owner, Dec 3 2026): no end card; the last story shot keeps playing (frozen at its end) under the FOLLOW / SUBSCRIBE button
+function ctaOverArt(ctx, u, p, sh, t, post, prev) {
+  if (prev && SHOTS[prev.id]) { SHOTS[prev.id](ctx, prev.dur - 0.05, 0.999, prev, t, post); }
+  ctx.fillStyle = rgba('#05061a', 0.25 * ease(u, 0, 0.4)); ctx.fillRect(0, 0, W, H);
+  const lp = ease(u, sh.dur - 0.55, sh.dur - 0.05);   // loop: the last half-second dissolves into the hook's opening art, so a replay is seamless
+  if (lp > 0 && TL.shots[0] && SHOTS[TL.shots[0].id]) { if (!ctaOverArt.buf) ctaOverArt.buf = mk(W, H); const b = ctaOverArt.buf.getContext('2d'); b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.fillStyle = '#05060f'; b.fillRect(0, 0, W, H);
+    SHOTS[TL.shots[0].id](b, 0.02, 0, TL.shots[0], t, {}); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = lp; ctx.drawImage(ctaOverArt.buf, 0, 0); ctx.restore(); }
+  const prevUi = post.ui; post.ui = c => { if (prevUi && u < 0.3) prevUi(c); if (lp < 0.4) { ctaButton(c, u, 0.15, 1180); const handles = CTA.handles_line || SERIES.handles_line; if (handles) [].concat(handles).forEach((l, i) => text(c, l, 540, 1300 + i * 44, { size: 30, font: 'Montserrat', weight: 700, color: C_IVORY, ls: 2, alpha: ease(u, 0.4, 0.8) * (1 - lp / 0.4), stroke: 5 })); } };
 }

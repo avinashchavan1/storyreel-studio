@@ -126,8 +126,11 @@ def desk_row(reel, preview_id="", poster_id=""):
     rid = s["reel"]; tags = " ".join(s.get("hashtags", CHN["hashtags"]))
     hook_hi = s["shots"][0]["hi"]; hook_en = s["shots"][0]["en"]; src = s.get("source", ""); cap = s.get("caption", "")
     refs = "\n".join(f"• {c['claim']} — {c['ref'].split(' — ')[0]}" for c in s.get("claims", []) if c.get("verified"))
-    tl = json.load(open(os.path.join(reel, "src", "timeline.json"))); secs = round(tl["total"])
-    ask = s.get("comment_prompt", "")                                                            # ends the caption with a question to drive comments
+    _tls = os.path.join(reel, "src", "timeline_short.json")   # SHORT40: the short cut is what gets posted when it exists
+    tl = json.load(open(_tls if s.get("short") and os.path.exists(_tls) else os.path.join(reel, "src", "timeline.json"))); secs = round(tl["total"])
+    ask = s.get("comment_prompt", "")
+    _vs = list(dict.fromkeys(r.strip() for c in s.get("claims", []) if c.get("verified") for r in c["ref"].split(" — ")[0].split(";")))[:8]
+    pin = (f"{ask}\n\n" if ask else "") + (f"📜 Verses: {', '.join(_vs)}" if _vs else "") + f"\n{CHN['captions'].get('pin_more', 'Full story with every verse: see the description.')}"   # owner, Dec 3 2026: the pinned comment carries the citations                                                            # ends the caption with a question to drive comments
     # English is the main language for every written word (captions, titles, covers); the narration stays Hindi
     # the caption's own first line is the hook (<=125 chars, v2); the comment question appears once, at the end of the story part
     body = cap if cap else hook_en
@@ -136,7 +139,7 @@ def desk_row(reel, preview_id="", poster_id=""):
     yt_title = (s.get("youtube_title") or f"{s['title']} | " + CHN["captions"]["youtube_title_suffix"].format(book=CHN["series"]["book"]))[:100]   # a question title beats a statement
     yt = f"{body}\n\nSource: {src}\n{CHN['captions'].get('refs_label', 'Verses')}:\n{refs}\n\n{LANG} narration · English subtitles.\n{CHN['captions']['youtube_subscribe'].format(name=CHN['name'])}\n\n{tags} #Shorts"
     row = {"title": s["title"], "series": ser.get("series_name", "").title(), "source": src, "length": f"{secs // 60}:{secs % 60:02d}",
-           "captions": {"instagram": ig, "facebook": ig.replace(CHN["handles"]["instagram"]["handle"], CHN["name"]), "youtube_title": yt_title, "youtube_description": yt, **({"first_comment": ask} if ask else {})},
+           "captions": {"instagram": ig, "facebook": ig.replace(CHN["handles"]["instagram"]["handle"], CHN["name"]), "youtube_title": yt_title, "youtube_description": yt, "first_comment": pin.strip()},
            "claims": [{"claim": c["claim"], "ref": c["ref"]} for c in s.get("claims", [])], "verify_note": s.get("verify_note", ""),
            "masters": {"instagram": {"file": f"{rid}_INSTAGRAM_MASTER.mp4", "spec": "1080×1920 · H.264 CRF 12 · AAC 320k"},
                        "facebook": {"file": f"{rid}_INSTAGRAM_MASTER.mp4", "spec": "1080×1920 · H.264 CRF 12 · AAC 320k"},
@@ -220,8 +223,7 @@ def render(reel):
                             "-g", "48", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", final], check=True); _mark(final, stamp)
         print("FINAL", final); return
     if _done(final, stamp):                                  # preview already made for these exact inputs: go straight to the masters
-        if not os.environ.get("PREVIEW_ONLY"): master(reel)
-        print("FINAL", final); return
+        master(reel); print("FINAL", final); return
     names = [f"{out}/seg{i:02d}.mp4" for i in range(len(ch))]
     json.dump({"preview": [os.path.basename(n) for n in names], "frames": {os.path.basename(n): b - a for n, (a, b) in zip(names, ch)}}, open(f"{out}/plan.json", "w"))
     _run_chunks([(n, a, b, env, f"{out}/r{i:02d}.log") for i, (n, (a, b)) in enumerate(zip(names, ch))], stamp)
@@ -234,7 +236,6 @@ def render(reel):
     for n in names:
         for f in (n, n + ".done"):
             if os.path.exists(f): os.remove(f)
-    if os.environ.get("PREVIEW_ONLY"): print("FINAL", final); return     # comparison / test renders: preview only, no masters or cover
     master(reel)
     if (json.load(open(os.path.join(reel, "src", "script.json"), encoding="utf-8")).get("thumbnail") or {}).get("frame"): thumb(reel)
     else: print("⚠ no thumbnail.frame in script.json: run make_reel.py thumb <reel> <times> to pick one, then make_reel.py thumb <reel>")
@@ -258,6 +259,9 @@ def short(reel):
     """Short cut: re-time the picked takes (shortcut.py), build both short mixes, render lossless (end-card third per platform),
     encode Instagram 1080p + YouTube 4K short masters with the same settings as the full masters."""
     run(["python3", os.path.join(PY, "shortcut.py")], reel)
+    _sp = json.load(open(os.path.join(reel, "src", "script.json"), encoding="utf-8")).get("short") or {}
+    if _sp.get("music"):   # SHORT40: one library track for the whole short (short.music = a style, e.g. "epic_pulse")
+        subprocess.run(["python3", os.path.join(os.path.dirname(HERE), "scripts", "music_lib.py"), "short", os.path.basename(os.path.abspath(reel)), _sp["music"]], check=True)
     for var in ("", "youtube"):
         env = dict(os.environ, REEL=os.path.abspath(reel), SHORT="1", VARIANT=var); print(f"$ SHORT=1 VARIANT={var} build_audio.py", flush=True)
         subprocess.run(["python3", os.path.join(PY, "build_audio.py")], env=env, check=True)
