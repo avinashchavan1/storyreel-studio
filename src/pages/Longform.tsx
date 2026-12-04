@@ -37,7 +37,9 @@ const useLongform = () => useQuery({ queryKey: ["longform"], queryFn: async () =
 
 export default function Longform() {
   const { code } = useParams();
-  const q = useLongform();
+  const q0 = useLongform(), rl = useReels({ longform: true });
+  // the video's reels row (approve / schedule / post) is the truth for its stage; the long-form row only knows the production steps
+  const q = { ...q0, data: q0.data?.map((r) => { const st = rl.data?.find((x) => x.kind === "longform" && x.code === r.code)?.stage; return st ? { ...r, stage: st } : r; }) };
   if (q.isLoading) return <Spinner label="Loading long videos…" />;
   if (q.error) return <ErrorNote error={q.error} />;
   const rows = q.data ?? [];
