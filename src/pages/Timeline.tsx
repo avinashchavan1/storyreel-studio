@@ -23,7 +23,7 @@ export default function Timeline() {
   const pubs = usePublications();
   const files = useAllFiles();
   const fol = useFollowers();
-  const [allIdeas, setAllIdeas] = useState(false);
+  const [allLive, setAllLive] = useState(false);
 
   const covers = useMemo(() => Object.fromEntries((files.data ?? []).filter((f) => f.kind === "thumbnail" && f.reel_id).map((f) => [f.reel_id!, f])), [files.data]);
   const byReel = useMemo(() => {
@@ -66,9 +66,11 @@ export default function Timeline() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div>
-        <h1 className="font-display text-3xl font-extrabold tracking-wide">Timeline</h1>
-        <p className="mt-1 text-sm text-ink-soft dark:text-parchment/60">Where the series stands today and what comes next, in posting order. Dates and times are India time, one reel per posting day (calendar.json → post_days), at the suggested best time for each platform.</p>
+        <h1 className="font-display text-3xl font-extrabold tracking-wide">Calendar</h1>
+        <p className="mt-1 text-sm text-ink-soft dark:text-parchment/60">Two weeks at a glance, then what to post next with the best times. India time, one reel a day.</p>
       </div>
+
+      <WeekStrip todayN={todayN} reels={all} pubs={pubs.data ?? []} covers={covers} plan={plan.map((x) => ({ day: x.day, reel: x.reel }))} />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Live" n={live.length} tone="emerald" />
@@ -84,11 +86,8 @@ export default function Timeline() {
         </div>
       </div>
 
-      <ol className="relative grid gap-0 border-l-2 border-parchment-deep pl-6 dark:border-night-700 sm:ml-2">
-        <Phase icon={<CheckCircle2 size={16} />} tone="emerald" title="Live" note={`${live.length} posted`} />
-        {live.map((r) => <Item key={r.id} r={r} cover={covers[r.id]} when={dayLabel(firstPost(r))} pubs={byReel[r.id]} dot="emerald" />)}
-
-        <li className="relative -ml-[33px] my-4 flex items-center gap-2">
+      <ol className="relative grid gap-0 border-l-2 border-parchment-deep pl-6 dark:border-white/10 sm:ml-2">
+        <li className="relative -ml-[33px] mb-4 flex items-center gap-2">
           <span className="rounded-full bg-gold px-3 py-1 text-xs font-extrabold uppercase tracking-widest text-night-950 shadow">Today · {dayLabel(now)}</span>
           <span className="h-px flex-1 bg-gold/60" />
         </li>
@@ -122,11 +121,12 @@ export default function Timeline() {
         })}
         </>}
 
-        <Phase icon={<Lightbulb size={16} />} tone="stone" title="Coming up" note="From the plan, strongest audience pull first" />
-        {(allIdeas ? ideas : ideas.slice(0, 10)).map((r, i) => <Item key={r.id} r={r} when={i === 0 && making.length === 0 ? "Next" : `#${r.plan_no ?? "–"}`} dot="stone" compact />)}
-        {ideas.length > 10 && (
-          <li className="py-2"><button onClick={() => setAllIdeas((v) => !v)} className="text-sm font-semibold text-gold-deep hover:underline dark:text-gold">{allIdeas ? "Show fewer" : `Show all ${ideas.length} planned reels`}</button></li>
-        )}
+        <Phase icon={<Lightbulb size={16} />} tone="stone" title="Coming up" note={`${ideas.length} in the plan plus the idea bank`} />
+        <li className="mb-2"><Link to="/plan" className="inline-flex items-center gap-1 text-sm font-semibold text-gold-deep hover:underline dark:text-gold">See what Claude makes next on Up next →</Link></li>
+
+        <Phase icon={<CheckCircle2 size={16} />} tone="emerald" title="Posted" note={`${live.length} live, newest first`} />
+        {[...live].reverse().slice(0, allLive ? undefined : 4).map((r) => <Item key={r.id} r={r} cover={covers[r.id]} when={dayLabel(firstPost(r))} pubs={byReel[r.id]} dot="emerald" />)}
+        {live.length > 4 && <li className="py-2"><button onClick={() => setAllLive((v) => !v)} className="text-sm font-semibold text-gold-deep hover:underline dark:text-gold">{allLive ? "Show fewer" : `Show all ${live.length} posted reels`}</button></li>}
       </ol>
       <p className="flex items-center gap-2 text-xs text-ink-soft dark:text-parchment/50"><Clapperboard size={14} /> Something wrong in a reel? Name the reel code (for example A07) in the chat and say what to change.</p>
     </div>
@@ -142,7 +142,7 @@ const TONE = {
 type Tone = keyof typeof TONE;
 
 const Stat = ({ label, n, tone }: { label: string; n: number; tone: Tone }) => (
-  <div className="rounded-xl border border-parchment-deep bg-white/80 p-3 dark:border-night-700 dark:bg-night-900">
+  <div className="rounded-xl border border-parchment-deep bg-white/80 p-3 dark:border-white/5 dark:bg-white/[.03]">
     <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-soft dark:text-parchment/60"><span className={clsx("h-2 w-2 rounded-full", TONE[tone].split(" ")[0])} />{label}</div>
     <div className="tabular mt-1 font-display text-2xl font-extrabold">{n}</div>
   </div>
@@ -163,7 +163,7 @@ function Item({ r, cover, when, pubs, dot, hint, compact, best }: { r: Reel; cov
   return (
     <li className="relative mb-2">
       <span className={clsx("absolute -left-[31px] top-4 h-3 w-3 rounded-full ring-4 ring-parchment dark:ring-night-950", TONE[dot].split(" ")[0])} />
-      <Link to={`/reels/${r.code}`} className={clsx("flex gap-3 rounded-xl border border-parchment-deep bg-white/80 hover:border-gold dark:border-night-700 dark:bg-night-900", compact ? "p-2.5" : "p-3")}>
+      <Link to={`/reels/${r.code}`} className={clsx("flex gap-3 rounded-xl border border-parchment-deep bg-white/80 hover:border-gold dark:border-white/5 dark:bg-white/[.03] dark:hover:border-gold/50", compact ? "p-2.5" : "p-3")}>
         {!compact && (cover ? (img.data ? <img src={img.data} alt="" className="aspect-[9/16] w-14 shrink-0 self-start rounded-lg object-cover" /> : <div className="aspect-[9/16] w-14 shrink-0 animate-pulse rounded-lg bg-night-800" />) : <div className="aspect-[9/16] w-14 shrink-0 rounded-lg bg-black/5 dark:bg-white/5" />)}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -279,4 +279,51 @@ function AutoFill({ plan, byReel, todayN, obs, pubs }: { plan: { reel: Reel; day
       {st.errs?.map((e) => <p key={e} className="text-vermilion">{e}</p>)}
     </li>
   );
+}
+
+// Two weeks at a glance (owner, Dec 4 2026): 3 days back, today, 10 ahead; each day shows what went out, what is scheduled
+// and what the planner suggests, with covers. Tap a cover to open the reel.
+function WeekStrip({ todayN, reels, pubs, covers, plan }: { todayN: number; reels: Reel[]; pubs: Publication[]; covers: Record<string, FileRow>; plan: { day: number; reel: Reel }[] }) {
+  const byId = new Map(reels.map((r) => [r.id, r]));
+  const days = Array.from({ length: 14 }, (_, i) => todayN - 3 + i);
+  const at = (d: number) => {
+    const m = new Map<string, { reel: Reel; kind: "posted" | "scheduled" | "suggested" }>();
+    for (const p of pubs) {
+      const t = p.state === "posted" ? p.posted_at : p.state === "scheduled" || p.state === "posting" ? p.scheduled_for : null;
+      const r = byId.get(p.reel_id); if (!t || !r || istParts(new Date(t)).day !== d) continue;
+      const kind = p.state === "posted" ? "posted" : "scheduled"; const cur = m.get(r.id);
+      if (!cur || (cur.kind === "scheduled" && kind === "posted")) m.set(r.id, { reel: r, kind });
+    }
+    for (const s of plan) if (s.day === d && !m.has(s.reel.id)) m.set(s.reel.id, { reel: s.reel, kind: "suggested" });
+    return [...m.values()];
+  };
+  return (
+    <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+      <div className="grid min-w-[880px] grid-cols-[repeat(14,minmax(0,1fr))] gap-1.5">
+        {days.map((d) => {
+          const items = at(d), dt = istDate(d, 12), today = d === todayN;
+          return (
+            <div key={d} className={clsx("flex min-h-[150px] flex-col rounded-xl p-1.5 ring-1", today ? "bg-gold/10 ring-gold/50" : d < todayN ? "bg-white/[.015] ring-white/5 opacity-75" : "bg-white/[.03] ring-white/5")}>
+              <div className={clsx("text-center text-[10px] font-bold uppercase tracking-wider", today ? "text-gold" : "text-parchment/50")}>{dt.toLocaleDateString("en-IN", { timeZone: TZ, weekday: "short" })}</div>
+              <div className={clsx("tabular text-center text-lg font-bold leading-tight", today ? "text-gold" : "")}>{dt.toLocaleDateString("en-IN", { timeZone: TZ, day: "numeric" })}</div>
+              <div className="mt-1 grid flex-1 content-start gap-1">
+                {items.map(({ reel, kind }) => <DayCover key={reel.id} reel={reel} kind={kind} f={covers[reel.id]} />)}
+              </div>
+            </div>);
+        })}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-parchment/50">
+        <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-400" />Posted</span>
+        <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-gold" />Scheduled</span>
+        <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full border border-dashed border-parchment/60" />Suggested</span>
+      </div>
+    </div>);
+}
+function DayCover({ reel, kind, f }: { reel: Reel; kind: "posted" | "scheduled" | "suggested"; f?: FileRow }) {
+  const u = useMediaUrl(f);
+  return (
+    <Link to={`/reels/${reel.code}`} title={`${reel.code} ${reel.title} · ${kind}`} className={clsx("relative block overflow-hidden rounded-md ring-2", kind === "posted" ? "ring-emerald-400/70" : kind === "scheduled" ? "ring-gold" : "opacity-70 ring-0 border border-dashed border-parchment/40")}>
+      {u.data ? <img src={u.data} alt="" loading="lazy" className="aspect-[9/16] w-full object-cover" /> : <div className="grid aspect-[9/16] w-full place-items-center bg-white/5 font-mono text-[10px] text-gold">{reel.code}</div>}
+      <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center font-mono text-[9px] font-bold text-white">{reel.code}</span>
+    </Link>);
 }

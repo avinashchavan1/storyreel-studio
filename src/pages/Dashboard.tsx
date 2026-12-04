@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Card, Empty, ErrorNote, SectionTitle, Spinner, StageBadge, fmtDate } from "../components/ui";
+import { Button, Card, Empty, ErrorNote, SectionTitle, Spinner, fmtDate } from "../components/ui";
 import { Target } from "../components/Target";
+import AnalyticsHub from "../components/AnalyticsHub";
 import { studio, useActivity, useChannels, useConnections, usePublications, useReels, useSeries } from "../lib/api";
 import type { Publication, Reel } from "../lib/types";
-import { STAGES, type Stage } from "../lib/types";
 import { CHANNEL } from "../lib/channel";
 
 export default function Dashboard() {
@@ -18,13 +18,6 @@ export default function Dashboard() {
   if (reels.isLoading) return <Spinner label="Loading the studio…" />;
   if (reels.error) return <ErrorNote error={reels.error} />;
   const all = reels.data ?? [];
-  const count = (s: Stage) => all.filter((r) => r.stage === s).length;
-  const made = all.filter((r) => !["idea", "researching", "scripted", "voiced"].includes(r.stage));
-  const needsReview = all.filter((r) => r.stage === "review" && !r.reviewed);
-  const toPost = all.filter((r) => ["review", "approved"].includes(r.stage) && r.reviewed);
-  const inProd = all.filter((r) => ["researching", "scripted", "voiced", "rendered"].includes(r.stage));
-  const posted = (p: string) => (pubs.data ?? []).filter((x) => x.platform === p && x.state === "posted").length;
-  const nextUp = all.filter((r) => r.stage === "idea").slice(0, 5);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
@@ -38,6 +31,7 @@ export default function Dashboard() {
         </div>
       </div>
 
+      <AnalyticsHub reels={all} pubs={pubs.data ?? []} />
       <Results reels={all} pubs={pubs.data ?? []} />
       <SlokaTest reels={all} pubs={pubs.data ?? []} />
       <SlokaTest reels={all} pubs={pubs.data ?? []} exKey="short40" title="SHORT40 test: ≤ 40 s vs full length" fmtLabel={(f) => (f === "short40" ? "≤ 40 s short" : "Full length (60–120 s)")} marks={[5, 15]} />
@@ -48,42 +42,8 @@ export default function Dashboard() {
           <Target platform="youtube" providers={conn.data.providers} className="border border-parchment-deep dark:border-night-700" />
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        {[["Reels made", made.length], ["In production", inProd.length], ["Waiting for your check", needsReview.length], ["On Instagram", posted("instagram")], ["On YouTube", posted("youtube")]].map(([l, v]) => (
-          <Card key={l as string} className="!p-4"><div className="tabular text-3xl font-bold">{v}</div><div className="mt-1 text-xs font-semibold uppercase tracking-wider text-ink-soft dark:text-parchment/60">{l}</div></Card>
-        ))}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <SectionTitle>Needs you</SectionTitle>
-          {needsReview.length + toPost.length === 0 ? <Empty>Nothing waiting. New reels land here when they're rendered.</Empty> : (
-            <ul className="grid gap-2">
-              {needsReview.map((r) => <Row key={r.id} code={r.code} title={r.title} note="Check the citations, then approve" stage={r.stage} />)}
-              {toPost.map((r) => <Row key={r.id} code={r.code} title={r.title} note="Reviewed · ready to post" stage={r.stage} />)}
-            </ul>
-          )}
-        </Card>
-        <Card>
-          <SectionTitle right={<Link to="/plan" className="text-sm font-semibold text-gold-deep hover:underline dark:text-gold">Full plan →</Link>}>Coming up next</SectionTitle>
-          <ul className="grid gap-2">{inProd.map((r) => <Row key={r.id} code={r.code} title={r.title} note={r.source_ref ?? ""} stage={r.stage} />)}{nextUp.map((r) => <Row key={r.id} code={r.code} title={r.title} note={r.source_ref ?? ""} stage={r.stage} />)}</ul>
-        </Card>
-      </div>
-
+      <details className="group rounded-2xl bg-white/[.02] ring-1 ring-white/5"><summary className="cursor-pointer list-none p-4 text-sm font-bold uppercase tracking-[0.16em] text-parchment/70">Recent activity</summary><div className="px-4 pb-4">
       <Card>
-        <SectionTitle>Pipeline</SectionTitle>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-          {STAGES.map((s) => (
-            <Link key={s.key} to={`/reels?stage=${s.key}`} className="rounded-xl border border-parchment-deep p-3 hover:border-gold dark:border-night-700">
-              <div className="tabular text-2xl font-bold">{count(s.key)}</div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-ink-soft dark:text-parchment/60">{s.label}</div>
-            </Link>
-          ))}
-        </div>
-      </Card>
-
-      <Card>
-        <SectionTitle>Recent activity</SectionTitle>
         {act.isLoading ? <Spinner size="sm" /> : (act.data ?? []).length === 0 ? <Empty>No activity yet.</Empty> : (
           <ul className="divide-y divide-parchment-deep text-sm dark:divide-night-700">
             {(act.data ?? []).map((a) => (
@@ -95,21 +55,11 @@ export default function Dashboard() {
           </ul>
         )}
       </Card>
+      </div></details>
     </div>
   );
 }
 
-const Row = ({ code, title, note, stage }: { code: string; title: string; note: string; stage: Stage }) => (
-  <li>
-    <Link to={`/reels/${code}`} className="flex items-center justify-between gap-3 rounded-xl border border-parchment-deep p-3 hover:border-gold dark:border-night-700">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2"><span className="font-mono text-xs text-gold-deep dark:text-gold">{code}</span><span className="truncate font-semibold">{title}</span></div>
-        <div className="truncate text-xs text-ink-soft dark:text-parchment/60">{note}</div>
-      </div>
-      <div className="flex shrink-0 items-center gap-2"><StageBadge stage={stage} /><ArrowRight size={16} className="text-ink-soft" /></div>
-    </Link>
-  </li>
-);
 
 // How each posted reel is doing, per platform. A04–A06 are the trial: short cut (~55 s), question title,
 // question caption + auto first comment. Compare them with A01–A03 (full length).
