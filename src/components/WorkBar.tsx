@@ -1,6 +1,6 @@
 import { VoiceBudget } from "./VoiceBudget";
 import clsx from "clsx";
-import { ArrowLeft, Check, ChevronRight, Circle, Hand, ListOrdered, Loader2, Moon } from "lucide-react";
+import { Check, ChevronRight, Circle, Hand, ListOrdered, Loader2, Moon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useWorkStatus, type WorkStatus } from "../lib/api";
@@ -21,29 +21,36 @@ const ago = (iso: string) => {
 
 const useTick = () => { const [, tick] = useState(0); useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 5000); return () => clearInterval(i); }, []); };
 
-export default function WorkBar() {
+// Is Claude really working? "working" with no heartbeat for 10 min means the session or machine stopped: shown as idle
+// everywhere (the server also marks it idle after 20 min: migration 0020), so a loader never sticks (owner, Dec 4 2026).
+const STALE_S = 10 * 60;
+export const isStale = (s?: WorkStatus | null) => !!s && s.state === "working" && (Date.now() - new Date(s.updated_at).getTime()) / 1000 > STALE_S;
+export function useLive() {
   const { data: s } = useWorkStatus();
+  const on = !!s && s.state !== "idle" && !isStale(s);
+  return { s, on, waiting: on && s!.state === "waiting" };
+}
+
+export default function WorkBar() {
+  const { s, on } = useLive();
   const nav = useNavigate(), loc = useLocation();
   useTick();
-  if (!s || s.state === "idle" || loc.pathname === "/live") return null;
+  if (!s || !on || loc.pathname === "/live") return null;
   return <Pill s={s} onOpen={() => nav("/live")} />;
 }
 
 // the full live view, as its own page
 export function WorkPage() {
   const { data: s, isLoading } = useWorkStatus();
-  const nav = useNavigate();
   useTick();
-  const back = () => (window.history.length > 1 ? nav(-1) : nav("/"));
   return (
     <div className="grid gap-4">
-      <button onClick={back} className="flex w-fit items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink dark:text-parchment/60"><ArrowLeft size={16} /> Back</button>
       <h1 className="font-display text-2xl font-extrabold tracking-wide sm:text-3xl">Live studio</h1>
       <p className="-mt-2 text-sm text-ink-soft dark:text-parchment/60">What Claude is making right now, step by step.</p>
       {isLoading ? <div className="h-40 animate-pulse rounded-3xl bg-night-900/20" />
-        : !s || s.state === "idle" ? (
+        : !s || s.state === "idle" || isStale(s) ? (
           <div className="flex items-center gap-3 rounded-3xl bg-night-900 p-6 text-parchment"><Moon size={22} className="text-gold" />
-            <div><div className="font-semibold">Nothing running right now.</div><div className="text-sm opacity-75">When Claude starts on reels, the live progress shows up here.</div></div></div>
+            <div><div className="font-semibold">Nothing running right now.</div><div className="text-sm opacity-75">{s && s.updated_at ? `Last activity ${ago(s.updated_at)}${s.reel_code ? ` on ${s.reel_code}` : ""}${isStale(s) && s.task ? ` (${s.task}; it stopped without finishing)` : ""}. ` : ""}When Claude starts on reels, the live progress shows up here.</div></div></div>
         ) : <Panel s={s} />}
       <VoiceBudget />
     </div>

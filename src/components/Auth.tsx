@@ -9,6 +9,8 @@ const Ctx = createContext<{ session: Session | null }>({ session: null });
 export const useSession = () => useContext(Ctx).session;
 
 export function AuthGate({ children }: { children: ReactNode }) {
+  // layout preview on a dev server only (VITE_LAYOUT_PREVIEW=1 npm run dev): no sign-in, no data. Never in a production build.
+  if (import.meta.env.DEV && import.meta.env.VITE_LAYOUT_PREVIEW === "1") return <>{children}</>;
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [admin, setAdmin] = useState<boolean | undefined>(undefined);
 

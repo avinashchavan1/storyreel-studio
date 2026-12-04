@@ -1,8 +1,9 @@
-import { ArrowDown, ArrowUp, Hammer, Plus, X } from "lucide-react";
-import { useState } from "react";
+import clsx from "clsx";
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronDown, Flame, Hammer, ListOrdered, Plus, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, ErrorNote, SectionTitle, Spinner, StageBadge } from "../components/ui";
-import { useAddReel, useDroppedReels, useReels, useUpdateReel } from "../lib/api";
+import { useAddReel, useDroppedReels, useIdeaMutations, useIdeas, useReels, useUpdateReel, type Idea } from "../lib/api";
 import type { Reel } from "../lib/types";
 import { KIND_LABEL } from "../lib/types";
 import { SERIES_ID, W } from "../lib/channel";
@@ -26,13 +27,14 @@ export default function Plan() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-extrabold tracking-wide">The plan</h1>
-          <p className="mt-1 text-sm text-ink-soft dark:text-parchment/60">{reels.length} reels planned · {done} published. Order is the publishing order: myth-busters first, then reveals.</p>
+          <h1 className="font-display text-3xl font-extrabold tracking-wide">Up next</h1>
+          <p className="mt-1 text-sm text-ink-soft dark:text-parchment/60">What Claude makes next: your requests first, then a mix across the scriptures so the channel never repeats one book for long. {done} published so far.</p>
         </div>
         <Button variant="primary" onClick={() => setOpen((o) => !o)}><Plus size={16} /> Add an idea</Button>
       </div>
 
       <RequestQueue reels={reels} />
+      <Mix reels={reels} />
 
       {open && (
         <Card>
@@ -47,7 +49,9 @@ export default function Plan() {
         </Card>
       )}
 
-      <ol className="grid gap-2">
+      <details className="group rounded-2xl bg-white/[.02] p-3 ring-1 ring-white/5">
+      <summary className="flex cursor-pointer list-none items-center gap-2 p-1 font-semibold"><ListOrdered size={16} className="text-gold" /> Full series plan · {reels.length} reels <ChevronDown size={16} className="ml-auto transition group-open:rotate-180" /></summary>
+      <ol className="mt-3 grid gap-2">
         {reels.map((r) => (
           <li key={r.id}>
             <Link to={`/reels/${r.code}`} className="grid grid-cols-[3rem_minmax(0,1fr)] items-start gap-3 rounded-xl border border-parchment-deep bg-white/70 p-3 hover:border-gold sm:grid-cols-[3rem_minmax(0,1fr)_auto] dark:border-night-700 dark:bg-night-900">
@@ -62,6 +66,7 @@ export default function Plan() {
           </li>
         ))}
       </ol>
+      </details>
       {(dropped.data ?? []).length > 0 && (
         <details className="rounded-xl border border-dashed border-parchment-deep p-3 text-sm dark:border-night-700">
           <summary className="cursor-pointer font-semibold text-ink-soft dark:text-parchment/60">Dropped or merged · {dropped.data!.length}</summary>
@@ -111,4 +116,65 @@ function RequestQueue({ reels }: { reels: Reel[] }) {
       )}
     </Card>
   );
+}
+
+// The mix (owner, Dec 4 2026: "add diverse stories from different scriptures"): the plan's own next reels plus the idea bank's
+// approved picks, one book at a time in turn (round robin), each book's best first. "Make this" on a pick asks Claude for it next.
+type Slot = { key: string; book: string; title: string; hook?: string | null; ref?: string | null; score?: number | null; reel?: Reel; idea?: Idea };
+const RAMAYANA = "Ramayana";
+function Mix({ reels }: { reels: Reel[] }) {
+  const ideas = useIdeas(); const { update } = useIdeaMutations();
+  const [book, setBook] = useState<string | null>(null);
+  const [n, setN] = useState(12);
+  const lanes = useMemo(() => {
+    const L = new Map<string, Slot[]>();
+    L.set(RAMAYANA, reels.filter((r) => r.stage === "idea" && !r.requested_at && r.series_id === SERIES_ID).map((r) => ({ key: r.id, book: RAMAYANA, title: r.title, ref: r.source_ref, reel: r, score: null })));
+    for (const i of (ideas.data ?? []).filter((x) => x.source === "claude" && x.status === "approved").sort((a, b) => (b.score ?? 0) - (a.score ?? 0))) {
+      const b = i.scripture ?? "Other"; if (!L.has(b)) L.set(b, []);
+      L.get(b)!.push({ key: i.id, book: b, title: i.title ?? i.body.split("\n")[0], hook: i.hook, ref: i.ref, score: i.score, idea: i });
+    }
+    return L;
+  }, [reels, ideas.data]);
+  const order = useMemo(() => {
+    const books = [...lanes.keys()].sort((a, b) => (lanes.get(b)![0]?.score ?? 80) - (lanes.get(a)![0]?.score ?? 80));
+    const out: Slot[] = []; const idx = Object.fromEntries(books.map((b) => [b, 0]));
+    for (let more = true; more;) { more = false; for (const b of books) { const l = lanes.get(b)!; if (idx[b] < l.length) { out.push(l[idx[b]++]); more = true; } } }
+    return out;
+  }, [lanes]);
+  const requested = (ideas.data ?? []).filter((i) => i.source === "claude" && i.status === "promoted" && !i.reel_id);
+  const list = (book ? order.filter((s) => s.book === book) : order);
+  return (
+    <section className="rounded-2xl bg-white/[.02] p-4 ring-1 ring-white/5 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Flame size={17} className="text-gold" /><h2 className="font-semibold">The mix · {order.length} stories from {lanes.size} books</h2>
+      </div>
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {[null, ...lanes.keys()].map((b) => (
+          <button key={b ?? "all"} onClick={() => setBook(b)} className={clsx("rounded-full px-3 py-1 text-xs font-semibold ring-1", book === b ? "bg-gold/15 text-gold ring-gold/40" : "text-parchment/60 ring-white/10 hover:text-parchment")}>
+            {b ?? "All books"}{b ? ` · ${lanes.get(b)!.length}` : ""}</button>))}
+      </div>
+      {requested.length > 0 && <p className="mb-3 rounded-xl bg-sky-500/10 px-3 py-2 text-xs text-sky-200 ring-1 ring-sky-400/20">Asked for next: {requested.map((i) => i.title).join(" · ")}</p>}
+      <ol className="grid gap-2">
+        {list.slice(0, n).map((s, i) => (
+          <li key={s.key} className="flex items-start gap-3 rounded-xl bg-white/[.03] p-3 ring-1 ring-white/5">
+            <span className="tabular w-6 shrink-0 pt-0.5 text-right text-sm font-bold text-parchment/40">{i + 1}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-gold/90"><BookOpen size={10} />{s.book}</span>
+                {s.score != null && <span className="tabular text-[11px] font-semibold text-parchment/45">score {s.score}</span>}
+                {s.reel && <Link to={`/reels/${s.reel.code}`} className="font-mono text-[11px] text-gold hover:underline">{s.reel.code}</Link>}
+              </div>
+              <div className="mt-1 text-sm font-semibold leading-snug">{s.title}</div>
+              {s.hook && <div className="mt-0.5 text-xs text-parchment/55">{s.hook}</div>}
+              {s.ref && <div className="mt-0.5 text-[11px] text-parchment/35">{s.ref}</div>}
+            </div>
+            <div className="shrink-0 pt-0.5">
+              {s.reel ? <MakeThis r={s.reel} reels={reels} /> : s.idea && (
+                <button onClick={() => update.mutate({ id: s.idea!.id, patch: { status: "promoted" } })} className="inline-flex items-center gap-1 rounded-full border border-gold px-2.5 py-0.5 text-xs font-semibold text-gold hover:bg-gold/10"><Hammer size={12} /> Make this</button>)}
+            </div>
+          </li>))}
+      </ol>
+      {list.length > n && <button onClick={() => setN((x) => x + 12)} className="mt-3 w-full rounded-xl py-2 text-sm font-semibold text-gold ring-1 ring-white/10 hover:bg-white/5">Show 12 more · {list.length - n} left</button>}
+      {requested.length > 0 && <p className="mt-2 flex items-center gap-1 text-[11px] text-parchment/40"><Check size={12} /> Picks you asked for leave the mix and Claude makes them first.</p>}
+    </section>);
 }

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root { color-scheme: light; --heat: 20 18 58; }   /* Best time heatmap: one hue, ink in light mode */
-@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --heat: 255 200 61; } }   /* gold in dark mode */
+:root.dark { color-scheme: dark; --heat: 255 200 61; }   /* gold in dark mode (the class comes from channel.json → brand.app_theme.mode) */
 html, body, #root { height: 100%; }
 body { font-family: theme(fontFamily.sans); -webkit-font-smoothing: antialiased; }
 .tabular { font-variant-numeric: tabular-nums; }
@@ -25,14 +25,12 @@ body { font-family: theme(fontFamily.sans); -webkit-font-smoothing: antialiased;
 .prose-studio table { display: block; overflow-x: auto; border-collapse: collapse; font-size: .9rem; margin: 1rem 0; }
 .prose-studio th, .prose-studio td { border: 1px solid rgb(0 0 0 / .1); padding: .4rem .6rem; text-align: left; vertical-align: top; }
 .prose-studio th { background: rgb(0 0 0 / .04); }
-@media (prefers-color-scheme: dark) {
-  .prose-studio h2 { border-color: rgb(255 255 255 / .1); }
-  .prose-studio code { background: rgb(255 255 255 / .08); }
-  .prose-studio th, .prose-studio td { border-color: rgb(255 255 255 / .12); }
-  .prose-studio th { background: rgb(255 255 255 / .05); }
-  .prose-studio blockquote { color: #a59fb8; }
-  .prose-studio a { color: theme(colors.gold.DEFAULT); }
-}
+  :root.dark .prose-studio h2 { border-color: rgb(255 255 255 / .1); }
+  :root.dark .prose-studio code { background: rgb(255 255 255 / .08); }
+  :root.dark .prose-studio th, :root.dark .prose-studio td { border-color: rgb(255 255 255 / .12); }
+  :root.dark .prose-studio th { background: rgb(255 255 255 / .05); }
+  :root.dark .prose-studio blockquote { color: #a59fb8; }
+  :root.dark .prose-studio a { color: theme(colors.gold.DEFAULT); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* Grid items never force the page wider than the screen (long titles, links, IDs wrap or truncate instead) */
@@ -48,12 +46,10 @@ body { font-family: theme(fontFamily.sans); -webkit-font-smoothing: antialiased;
 .theme-sticker button.bg-gold:active, .theme-sticker a.bg-gold:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 theme(colors.ink.DEFAULT); }
 .theme-sticker h1, .theme-sticker h2 { font-weight: 900; letter-spacing: -0.01em; }
 .theme-sticker aside a.bg-gold, .theme-sticker nav a.bg-gold { box-shadow: 3px 3px 0 #000; border-color: #000; }
-@media (prefers-color-scheme: dark) {
-  .theme-sticker { background-image: radial-gradient(theme(colors.night.800) 1.6px, transparent 1.8px); }
-  .theme-sticker .rounded-2xl.border:not(.border-dashed), .theme-sticker .rounded-xl.border:not(.border-dashed), .theme-sticker .rounded-3xl.border:not(.border-dashed) {
+  :root.dark .theme-sticker { background-image: radial-gradient(theme(colors.night.800) 1.6px, transparent 1.8px); }
+  :root.dark .theme-sticker .rounded-2xl.border:not(.border-dashed), :root.dark .theme-sticker .rounded-xl.border:not(.border-dashed), :root.dark .theme-sticker .rounded-3xl.border:not(.border-dashed) {
     border-color: theme(colors.night.600); box-shadow: 4px 4px 0 #000; }
-  .theme-sticker button.bg-gold, .theme-sticker a.bg-gold { border-color: #000; box-shadow: 3px 3px 0 #000; }
-}
+  :root.dark .theme-sticker button.bg-gold, :root.dark .theme-sticker a.bg-gold { border-color: #000; box-shadow: 3px 3px 0 #000; }
 
 /* live work panel: animated progress */
 @keyframes progress-stripes { from { background-position: 0 0; } to { background-position: 28px 0; } }
