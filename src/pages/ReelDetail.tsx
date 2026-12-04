@@ -1,9 +1,9 @@
 import clsx from "clsx";
-import { ArrowLeft, CheckCircle2, Download, ExternalLink, FileText, Loader2, Pencil, Send, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Stamp, CheckCircle2, Download, ExternalLink, FileText, Loader2, Pencil, Send, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Code, CopyButton, Empty, ErrorNote, LinkButton, PubBadge, SectionTitle, Spinner, StageBadge, fmtBytes, fmtDate, fmtLen } from "../components/ui";
-import { mediaUrl, studio, type ProviderStatus, useConnections, useFiles, useJobs, useMediaUrl, usePublications, usePublishNow, useReel, useSaveCaptions, useSetStage, useUpdateReel, useUpsertPublication, type PublishJob } from "../lib/api";
+import { mediaUrl, studio, type ProviderStatus, useConnections, useReels, useFiles, useJobs, useMediaUrl, usePublications, usePublishNow, useReel, useSaveCaptions, useSetStage, useUpdateReel, useUpsertPublication, type PublishJob } from "../lib/api";
 import { Target } from "../components/Target";
 import { fmtIST, PostEverywhere } from "../components/PostEverywhere";
 import { FactCheck, HookOptions, StoryKit, useClaimProgress } from "../components/ReelExtras";
@@ -29,17 +29,18 @@ export default function ReelDetail() {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <Link to="/reels" className="flex w-fit items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink dark:text-parchment/60"><ArrowLeft size={16} /> All reels</Link>
+      <nav className="flex items-center gap-1.5 text-sm font-semibold text-parchment/50" aria-label="Breadcrumb"><Link to="/reels" className="flex items-center gap-1 hover:text-parchment"><ArrowLeft size={15} /> Board</Link><span>/</span><span className="font-mono text-gold">{r.code}</span></nav>
+      <ApproveBar r={r} hasVideo={!!preview} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2"><Code>{r.code}</Code>{r.kind && <span className="text-sm text-ink-soft dark:text-parchment/60">{KIND_LABEL[r.kind]}</span>}<span className="text-sm text-ink-soft dark:text-parchment/60">· {r.source_ref}</span></div>
+          <div className="flex flex-wrap items-center gap-2"><Code>{r.code}</Code>{r.kind && <span className="text-sm text-parchment/55">{KIND_LABEL[r.kind]}</span>}<span className="text-sm text-parchment/55">· {r.source_ref}</span></div>
           <h1 className="mt-1 font-display text-2xl font-extrabold tracking-wide sm:text-3xl" style={{ textWrap: "balance" } as React.CSSProperties}>{r.title}</h1>
           {r.hook_en && <p className="mt-2 text-lg">{r.hook_en}</p>}
-          {r.hook_hi && <p className="text-sm text-ink-soft dark:text-parchment/60">Narration: {r.hook_hi}</p>}
+          {r.hook_hi && <p className="text-sm text-parchment/55">Narration: {r.hook_hi}</p>}
         </div>
         <label className="grid w-full gap-1 text-xs font-semibold uppercase tracking-wider text-ink-soft sm:w-auto dark:text-parchment/60">
           Stage
-          <select id="stage" value={r.stage} onChange={(e) => setStage(r, e.target.value as Stage)} className="w-full rounded-xl border border-parchment-deep bg-white/80 px-3 py-2 text-sm font-semibold normal-case tracking-normal text-ink dark:border-night-700 dark:bg-night-900 dark:text-parchment">
+          <select id="stage" value={r.stage} onChange={(e) => setStage(r, e.target.value as Stage)} className="w-full rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-sm font-semibold normal-case tracking-normal text-ink  dark:text-parchment">
             {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
         </label>
@@ -49,13 +50,13 @@ export default function ReelDetail() {
         <div className="mx-auto grid w-full max-w-[300px] content-start gap-3 lg:mx-0 lg:max-w-none">
           <Preview preview={preview} poster={poster} wide={r.kind === "longform"} />
           <Cover cover={cover} wide={r.kind === "longform"} />
-          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-soft dark:text-parchment/60"><StageBadge stage={r.stage} /> <span className="tabular">{fmtLen(r.length_s)}</span> {r.updated_at && <span>· updated {fmtDate(r.updated_at)}</span>}</div>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-parchment/55"><StageBadge stage={r.stage} /> <span className="tabular">{fmtLen(r.length_s)}</span> {r.updated_at && <span>· updated {fmtDate(r.updated_at)}</span>}</div>
         </div>
         <div className="min-w-0">
-          <div className="-mx-4 mb-4 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-parchment-deep px-4 sm:mx-0 sm:px-0 dark:border-night-700" role="tablist">
+          <div className="mb-4 flex gap-1 overflow-x-auto whitespace-nowrap rounded-xl bg-white/5 p-0.5 ring-1 ring-white/10 sm:w-fit" role="tablist">
             {TABS.map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                className={clsx("-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-semibold", tab === t ? "border-gold-deep text-ink dark:border-gold dark:text-parchment" : "border-transparent text-ink-soft hover:text-ink dark:text-parchment/60")}>{t}</button>
+                className={clsx("shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-semibold", tab === t ? "bg-gold text-night-950" : "text-parchment/60 hover:text-parchment")}>{t}</button>
             ))}
           </div>
           {tab === "Publish" && (produced ? <PublishTab r={r} files={files.data ?? []} /> : <Empty>This reel is still in the plan. Publishing opens once it's rendered.</Empty>)}
@@ -73,7 +74,7 @@ function Preview({ preview, poster, wide }: { preview?: FileRow; poster?: FileRo
   const asp = wide ? "aspect-video" : "aspect-[9/16]";
   const v = useMediaUrl(preview);
   const p = useMediaUrl(poster);
-  if (!preview) return <div className={`grid ${asp} w-full place-items-center rounded-2xl border border-dashed border-parchment-deep text-sm text-ink-soft dark:border-night-700`}>No video yet</div>;
+  if (!preview) return <div className={`grid ${asp} w-full place-items-center rounded-2xl border border-dashed border-white/10 text-sm text-ink-soft`}>No video yet</div>;
   if (v.isLoading) return <div className={`${asp} w-full animate-pulse rounded-2xl bg-night-800`} />;
   return <video controls loop playsInline preload="metadata" poster={p.data ?? undefined} src={v.data ?? undefined} className={`${asp} w-full rounded-2xl bg-black`} />;
 }
@@ -102,9 +103,9 @@ function YouTubeEdit({ r }: { r: Reel }) {
   return (
     <div className="grid gap-2">
       <label className="grid gap-1 text-xs font-semibold">Title ({d.title.length}/100)
-        <input id="yt-live-title" value={d.title} maxLength={100} onChange={(e) => setD({ ...d, title: e.target.value })} className="rounded-lg border border-parchment-deep bg-white/80 px-2.5 py-1.5 text-sm font-normal dark:border-night-700 dark:bg-night-950" /></label>
+        <input id="yt-live-title" value={d.title} maxLength={100} onChange={(e) => setD({ ...d, title: e.target.value })} className="rounded-lg border border-white/10 bg-white/[.03] px-2.5 py-1.5 text-sm font-normal " /></label>
       <label className="grid gap-1 text-xs font-semibold">Description ({d.description.length}/5000)
-        <textarea id="yt-live-desc" value={d.description} maxLength={5000} rows={8} onChange={(e) => setD({ ...d, description: e.target.value })} className="rounded-lg border border-parchment-deep bg-white/80 px-2.5 py-1.5 text-sm font-normal dark:border-night-700 dark:bg-night-950" /></label>
+        <textarea id="yt-live-desc" value={d.description} maxLength={5000} rows={8} onChange={(e) => setD({ ...d, description: e.target.value })} className="rounded-lg border border-white/10 bg-white/[.03] px-2.5 py-1.5 text-sm font-normal " /></label>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="primary" disabled={st.busy} onClick={async () => {
           setSt({ busy: true });
@@ -122,13 +123,13 @@ function YouTubeEdit({ r }: { r: Reel }) {
 function Cover({ cover, wide }: { cover?: FileRow; wide?: boolean }) {
   const img = useMediaUrl(cover);
   const dl = useMediaUrl(cover, true);
-  if (!cover) return <p className="rounded-xl border border-dashed border-parchment-deep p-3 text-xs text-ink-soft dark:border-night-700">No cover yet. Every reel gets one (<code>make_reel.py thumb</code>).</p>;
+  if (!cover) return <p className="rounded-xl border border-dashed border-white/10 p-3 text-xs text-ink-soft">No cover yet. Every reel gets one (<code>make_reel.py thumb</code>).</p>;
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-parchment-deep p-2.5 dark:border-night-700">
+    <div className="flex items-center gap-3 rounded-xl border border-white/10 p-2.5">
       {img.data ? <img src={img.data} alt="Reel cover" className={wide ? "aspect-video w-28 shrink-0 rounded-lg object-cover" : "aspect-[9/16] w-16 shrink-0 rounded-lg object-cover"} /> : <div className="aspect-[9/16] w-16 shrink-0 animate-pulse rounded-lg bg-night-800" />}
       <div className="min-w-0 text-sm">
         <p className="font-semibold">Cover · thumbnail</p>
-        <p className="text-xs text-ink-soft dark:text-parchment/60">Sent automatically as the Instagram cover and the YouTube thumbnail.</p>
+        <p className="text-xs text-parchment/55">Sent automatically as the Instagram cover and the YouTube thumbnail.</p>
         <div className="mt-1.5 flex gap-3 text-xs font-semibold">
           {img.data && <a href={img.data} target="_blank" rel="noreferrer" className="text-gold-deep underline dark:text-gold">View</a>}
           {dl.data && <a href={dl.data} className="text-gold-deep underline dark:text-gold">Download</a>}
@@ -165,7 +166,7 @@ function PublishTab({ r, files }: { r: Reel; files: FileRow[] }) {
         </span>
       </label>
       {!canAuto.youtube && !canAuto.instagram && !conn.isLoading && (
-        <div className="rounded-2xl border border-parchment-deep p-3 text-sm dark:border-night-700">Want one-tap posting? Finish <Link to="/settings#connections" className="font-semibold text-gold-deep underline dark:text-gold">Settings → Connections</Link> once; then <b>Post now</b> appears here.</div>
+        <div className="rounded-2xl border border-white/10 p-3 text-sm">Want one-tap posting? Finish <Link to="/settings#connections" className="font-semibold text-gold-deep underline dark:text-gold">Settings → Connections</Link> once; then <b>Post now</b> appears here.</div>
       )}
       <PostEverywhere r={r} pubs={pubs.data ?? []} files={files} auto={canAuto} />
       {(pubs.data ?? []).some((p) => p.state === "posted") && <StoryKit r={r} cover={files.find((f) => f.kind === "thumbnail")} />}
@@ -218,9 +219,9 @@ function Lane({ r, platform, pub, master, auto, job, providers }: { r: Reel; pla
       ) : editing ? (
         <div className="grid gap-2">
           {platform.titleField && <label className="grid gap-1 text-xs font-semibold">Title ({draft.title.length}/100)
-            <input id={`title-${platform.key}`} value={draft.title} maxLength={100} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className="rounded-lg border border-parchment-deep bg-white/80 px-2.5 py-1.5 text-sm font-normal dark:border-night-700 dark:bg-night-950" /></label>}
+            <input id={`title-${platform.key}`} value={draft.title} maxLength={100} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className="rounded-lg border border-white/10 bg-white/[.03] px-2.5 py-1.5 text-sm font-normal " /></label>}
           <label className="grid gap-1 text-xs font-semibold">{platform.titleField ? "Description" : "Caption"} ({draft.caption.length}/{platform.key === "youtube" ? 5000 : 2200})
-            <textarea id={`cap-${platform.key}`} rows={10} value={draft.caption} onChange={(e) => setDraft({ ...draft, caption: e.target.value })} className="rounded-lg border border-parchment-deep bg-white/80 p-2.5 text-[13px] font-normal dark:border-night-700 dark:bg-night-950" /></label>
+            <textarea id={`cap-${platform.key}`} rows={10} value={draft.caption} onChange={(e) => setDraft({ ...draft, caption: e.target.value })} className="rounded-lg border border-white/10 bg-white/[.03] p-2.5 text-[13px] font-normal " /></label>
           <div className="flex gap-2"><Button size="sm" variant="primary" onClick={save}>Save</Button><Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button></div>
         </div>
       ) : (
@@ -240,7 +241,7 @@ function Lane({ r, platform, pub, master, auto, job, providers }: { r: Reel; pla
               {platform.key === "facebook" && providers.facebook?.name && <p className="text-xs font-semibold">Posts to the Page: {providers.facebook.name}</p>}
               {platform.key === "youtube" && (
                 <label className="flex items-center gap-2 text-xs font-semibold">Visibility
-                  <select id="yt-privacy" value={privacy} onChange={(e) => setPrivacy(e.target.value)} className="rounded-md border border-parchment-deep bg-white/80 px-2 py-1 text-xs dark:border-night-700 dark:bg-night-950">
+                  <select id="yt-privacy" value={privacy} onChange={(e) => setPrivacy(e.target.value)} className="rounded-md border border-white/10 bg-white/[.03] px-2 py-1 text-xs ">
                     <option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option>
                   </select></label>
               )}
@@ -248,7 +249,7 @@ function Lane({ r, platform, pub, master, auto, job, providers }: { r: Reel; pla
                 onClick={() => publish.mutate({ reel: r, platform: platform.key, privacy })}><Send size={15} /> {active ? "Posting…" : publish.isPending ? "Starting…" : state === "failed" ? "Try again" : "Post now"}</Button>
               {!r.reviewed && <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">Tick "I checked the citations" at the top to unlock posting.</p>}
               {publish.error && <p className="text-xs text-vermilion">{(publish.error as Error).message}</p>}
-              <p className="text-[11px] text-ink-soft dark:text-parchment/60">Uploads the full-quality master with this {platform.titleField ? "title and description" : "caption"}. Takes 3–10 minutes; you can leave this page.</p>
+              <p className="text-[11px] text-parchment/55">Uploads the full-quality master with this {platform.titleField ? "title and description" : "caption"}. Takes 3–10 minutes; you can leave this page.</p>
             </div>
           ) : (
             <details className="text-sm" open={platform.key === "facebook"}><summary className="cursor-pointer font-semibold">Post manually</summary>
@@ -256,7 +257,7 @@ function Lane({ r, platform, pub, master, auto, job, providers }: { r: Reel; pla
                 <LinkButton href={platform.uploadUrl}><ExternalLink size={14} /> Open {platform.label.split(" ")[0]}</LinkButton>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input id={`url-${platform.key}`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Paste post link (optional)" aria-label={`${platform.label} post link`}
-                    className="min-w-0 flex-1 rounded-lg border border-parchment-deep bg-white/80 px-2.5 py-1.5 text-sm dark:border-night-700 dark:bg-night-950" />
+                    className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[.03] px-2.5 py-1.5 text-sm " />
                   <Button size="sm" variant="primary" disabled={!r.reviewed || upsert.isPending} title={r.reviewed ? "" : "Tick the citation check first"}
                     onClick={() => upsert.mutate({ reel: r, platform: platform.key, patch: { state: "posted", post_url: url.trim() || null, posted_at: new Date().toISOString() } })}>Mark posted</Button>
                 </div>
@@ -285,8 +286,8 @@ function MasterLink({ f }: { f: FileRow }) {
   return (
     <div className="grid gap-1.5 rounded-lg bg-black/[.04] p-2.5 text-xs dark:bg-white/5">
       <div className="font-mono break-all">{f.path?.split("/").pop() ?? f.url?.split("/").pop()}</div>
-      <div className="text-ink-soft dark:text-parchment/60">{[f.spec, fmtBytes(f.bytes)].filter(Boolean).join(" · ")}</div>
-      {f.store === "external" && <div className="text-ink-soft dark:text-parchment/60">Stored privately on Hugging Face; be signed in there.</div>}
+      <div className="text-parchment/55">{[f.spec, fmtBytes(f.bytes)].filter(Boolean).join(" · ")}</div>
+      {f.store === "external" && <div className="text-parchment/55">Stored privately on Hugging Face; be signed in there.</div>}
       <Button size="sm" disabled={busy} onClick={async () => { setBusy(true); const u = await mediaUrl(f, true); setBusy(false); if (u) window.open(u, "_blank", "noopener"); }}><Download size={14} /> Download master</Button>
     </div>
   );
@@ -297,8 +298,8 @@ function ScriptTab({ r }: { r: Reel }) {
   return (
     <div className="grid gap-2">
       <HookOptions r={r} />
-      {r.script?.source && <p className="text-sm text-ink-soft dark:text-parchment/60">Source: {r.script.source}</p>}
-      <div className="overflow-x-auto rounded-2xl border border-parchment-deep dark:border-night-700">
+      {r.script?.source && <p className="text-sm text-parchment/55">Source: {r.script.source}</p>}
+      <div className="overflow-x-auto rounded-2xl border border-white/10">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-black/[.03] text-left text-xs uppercase tracking-wider text-ink-soft dark:bg-white/5 dark:text-parchment/60"><tr><th className="p-3">#</th><th className="p-3">Voice</th><th className="p-3">Line (Hindi / English)</th><th className="p-3">{W.ref}</th></tr></thead>
           <tbody>
@@ -306,7 +307,7 @@ function ScriptTab({ r }: { r: Reel }) {
               <tr key={s.id} className="border-t border-parchment-deep align-top dark:border-night-800">
                 <td className="tabular p-3 text-ink-soft">{s.id}</td>
                 <td className="p-3 font-semibold capitalize">{s.voice ?? <span className="text-ink-soft">music</span>}</td>
-                <td className="p-3"><div className="text-[15px]">{s.hi || <span className="text-ink-soft">—</span>}</div>{s.en && <div className="text-ink-soft dark:text-parchment/60">{s.en}</div>}</td>
+                <td className="p-3"><div className="text-[15px]">{s.hi || <span className="text-ink-soft">—</span>}</div>{s.en && <div className="text-parchment/55">{s.en}</div>}</td>
                 <td className="p-3 font-mono text-xs text-gold-deep dark:text-gold">{s.cite ?? ""}</td>
               </tr>
             ))}
@@ -323,9 +324,9 @@ function FilesTab({ files, loading }: { files: FileRow[]; loading: boolean }) {
   return (
     <ul className="grid gap-2">
       {files.map((f) => (
-        <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-parchment-deep p-3 dark:border-night-700">
+        <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 p-3">
           <div className="min-w-0"><div className="flex items-center gap-2 text-sm font-semibold"><FileText size={15} /> <span className="break-all">{f.path?.split("/").pop() ?? f.url}</span></div>
-            <div className="text-xs text-ink-soft dark:text-parchment/60">{f.kind.replace("_", " ")} · {[f.spec, fmtBytes(f.bytes), f.store === "external" ? "Hugging Face (sign in there to download)" : f.store === "github_release" ? "GitHub release" : "studio storage"].filter(Boolean).join(" · ")}</div></div>
+            <div className="text-xs text-parchment/55">{f.kind.replace("_", " ")} · {[f.spec, fmtBytes(f.bytes), f.store === "external" ? "Hugging Face (sign in there to download)" : f.store === "github_release" ? "GitHub release" : "studio storage"].filter(Boolean).join(" · ")}</div></div>
           <Button size="sm" onClick={async () => { const u = await mediaUrl(f, true); if (u) window.open(u, "_blank", "noopener"); }}><Download size={14} /> Download</Button>
         </li>
       ))}
@@ -343,9 +344,32 @@ function NotesTab({ r }: { r: Reel }) {
       <Card className="!p-4">
         <SectionTitle>Your notes</SectionTitle>
         <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={6} placeholder="Feedback for the next version, ideas, reminders…"
-          className="w-full rounded-xl border border-parchment-deep bg-white/80 p-3 text-sm dark:border-night-700 dark:bg-night-950" />
+          className="w-full rounded-xl border border-white/10 bg-white/[.03] p-3 text-sm " />
         <Button className="mt-2" variant="primary" disabled={update.isPending || notes === (r.notes ?? "")} onClick={() => update.mutate({ reel: r, patch: { notes }, action: "notes edited" })}>{update.isPending ? "Saving…" : "Save notes"}</Button>
       </Card>
     </div>
   );
+}
+
+// One-tap approve (owner, Dec 4 2026): a bar on top of every reel in review, the same as ticking "I checked the citations"
+// on Publish (every claim is marked checked). After approving, it offers the next reel waiting for you.
+function ApproveBar({ r, hasVideo }: { r: Reel; hasVideo: boolean }) {
+  const update = useUpdateReel(), cp = useClaimProgress(r), reels = useReels(), nav = useNavigate();
+  const queue = (reels.data ?? []).filter((x) => x.stage === "review" && x.id !== r.id);
+  const next = queue[0];
+  if (r.stage === "approved" && r.reviewed) return (
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-500/10 p-3 ring-1 ring-emerald-400/30">
+      <CheckCircle2 size={18} className="text-emerald-300" /><span className="text-sm font-semibold text-emerald-200">Approved{r.reviewed_at ? ` ${fmtDate(r.reviewed_at)}` : ""}. It posts at its slot.</span>
+      {next && <Link to={`/reels/${next.code}`} className="ml-auto flex items-center gap-1 rounded-xl bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/15">Next to watch: {next.code} <ArrowRight size={14} /></Link>}
+    </div>);
+  if (r.stage !== "review") return null;
+  const approve = () => { const now = new Date().toISOString();
+    update.mutate({ reel: r, patch: { reviewed: true, reviewed_at: now, claim_checks: Object.fromEntries(cp.list.map((c) => [c.claim, cp.checks[c.claim] ?? now])), stage: "approved" }, action: "citations reviewed" }); };
+  return (
+    <div className="sticky top-[104px] z-10 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-500/10 p-3 ring-1 ring-amber-400/40 backdrop-blur lg:top-3">
+      <Stamp size={18} className="shrink-0 text-amber-300" />
+      <div className="min-w-0 flex-1 text-sm"><div className="font-semibold text-amber-100">Watch it, then approve</div><div className="text-xs text-parchment/55">{hasVideo ? "Approving marks every citation checked and lets it post at its slot." : "No preview yet."}{queue.length ? ` ${queue.length} more waiting after this.` : ""}</div></div>
+      <Button variant="primary" disabled={update.isPending || !hasVideo} onClick={approve} className="!bg-gold !text-night-950"><CheckCircle2 size={16} /> {update.isPending ? "Approving…" : "Approve"}</Button>
+      {next && <button onClick={() => nav(`/reels/${next.code}`)} className="text-xs font-semibold text-parchment/60 hover:text-parchment">Skip →</button>}
+    </div>);
 }

@@ -46,10 +46,10 @@ export function WorkPage() {
   return (
     <div className="grid gap-4">
       <h1 className="font-display text-2xl font-extrabold tracking-wide sm:text-3xl">Live studio</h1>
-      <p className="-mt-2 text-sm text-ink-soft dark:text-parchment/60">What Claude is making right now, step by step.</p>
-      {isLoading ? <div className="h-40 animate-pulse rounded-3xl bg-night-900/20" />
+      <p className="-mt-2 text-sm text-parchment/55">What Claude is making right now, step by step.</p>
+      {isLoading ? <div className="h-40 animate-pulse rounded-3xl bg-white/5" />
         : !s || s.state === "idle" || isStale(s) ? (
-          <div className="flex items-center gap-3 rounded-3xl bg-night-900 p-6 text-parchment"><Moon size={22} className="text-gold" />
+          <div className="flex items-center gap-4 rounded-3xl bg-white/[.025] p-6 ring-1 ring-white/5"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gold/10"><Moon size={22} className="text-gold" /></span>
             <div><div className="font-semibold">Nothing running right now.</div><div className="text-sm opacity-75">{s && s.updated_at ? `Last activity ${ago(s.updated_at)}${s.reel_code ? ` on ${s.reel_code}` : ""}${isStale(s) && s.task ? ` (${s.task}; it stopped without finishing)` : ""}. ` : ""}When Claude starts on reels, the live progress shows up here.</div></div></div>
         ) : <Panel s={s} />}
       <VoiceBudget />

@@ -42,11 +42,11 @@ export default function Timing() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-wide">Best time</h1>
-          <p className="mt-1 max-w-3xl text-sm text-ink-soft dark:text-parchment/60">When to post, learned from similar Hindi facts channels' real posts, our audience and our own results. Rebuilt every morning{updated ? ` · last ${new Date(updated).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} IST` : ""}.</p>
+          <p className="mt-1 max-w-3xl text-sm text-parchment/55">When to post, learned from similar Hindi facts channels' real posts, our audience and our own results. Rebuilt every morning{updated ? ` · last ${new Date(updated).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} IST` : ""}.</p>
         </div>
         <Button size="sm" disabled={st.busy} onClick={rescan}><RefreshCw size={14} className={st.busy ? "animate-spin" : ""} /> {st.busy ? "Scanning…" : "Rescan now"}</Button>
       </div>
-      {st.msg && <p className="text-sm text-ink-soft dark:text-parchment/70">{st.msg}</p>}
+      {st.msg && <p className="text-sm text-parchment/55">{st.msg}</p>}
       {st.err && <p className="text-sm text-vermilion">{st.err}</p>}
 
       <AutopilotCard a={auto.data!} best={byP} />
@@ -57,8 +57,8 @@ export default function Timing() {
 
       <PeersCard peers={peers.data ?? []} n={n} />
 
-      <Card className="!p-4 text-xs text-ink-soft dark:text-parchment/60">
-        <b className="text-ink dark:text-parchment">How it works.</b> Each similar channel's post is compared with that channel's own typical views (so big and small channels count equally), smoothed by hour and weekday.
+      <Card className="!p-4 text-xs text-parchment/55">
+        <b className="text-parchment">How it works.</b> Each similar channel's post is compared with that channel's own typical views (so big and small channels count equally), smoothed by hour and weekday.
         That is blended with published studies (evening peaks in India), our Instagram audience's online hours (from 100 followers) and our own posts; real data counts more as it grows.
         Everything comes through official APIs (YouTube Data API, Instagram Business Discovery), no scraping. Instagram hashtag data needs Meta's "Instagram Public Content Access" review, so it isn't used.
       </Card>
@@ -75,22 +75,22 @@ function Heat({ m }: { m: Model }) {
   return (
     <Card>
       <SectionTitle>{PL[m.platform] ?? m.platform}</SectionTitle>
-      <p className="-mt-2 mb-3 text-xs text-ink-soft dark:text-parchment/60">Based on {src}{m.platform === "facebook" && !p.own?.posts ? " (uses Instagram's pattern until our Page has its own data)" : ""}.</p>
+      <p className="-mt-2 mb-3 text-xs text-parchment/55">Based on {src}{m.platform === "facebook" && !p.own?.posts ? " (uses Instagram's pattern until our Page has its own data)" : ""}.</p>
       <div className="overflow-x-auto">
         <div className="grid min-w-[420px] gap-[2px]" style={{ gridTemplateColumns: `2.2rem repeat(${H1 - H0 + 1}, minmax(0,1fr))` }} onMouseLeave={() => setHi(null)}>
           <span />
-          {Array.from({ length: H1 - H0 + 1 }, (_, i) => <span key={i} className="text-center text-[9px] text-ink-soft dark:text-parchment/50">{(H0 + i) % 3 === 0 ? hh(H0 + i).replace(" ", "") : ""}</span>)}
+          {Array.from({ length: H1 - H0 + 1 }, (_, i) => <span key={i} className="text-center text-[9px] text-parchment/55">{(H0 + i) % 3 === 0 ? hh(H0 + i).replace(" ", "") : ""}</span>)}
           {[1, 2, 3, 4, 5, 6, 0].map((d) => (
             <Row key={d} d={d} m={m} max={max} hi={hi} setHi={setHi} />
           ))}
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-ink-soft dark:text-parchment/60">
+      <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-parchment/55">
         <span>{hi ? `${DAYS[hi.d]} ${hh(hi.h)} IST · ${(m.grid[hi.d]?.[hi.h] ?? 0).toFixed(2)}× an average hour` : "Hover a cell for its score"}</span>
         <span className="flex items-center gap-1">less <span className="h-2 w-16 rounded bg-gradient-to-r from-ink/5 to-ink dark:from-gold/10 dark:to-gold" /> more</span>
       </div>
       <p className="mt-3 text-sm font-semibold">Top slots</p>
-      <ol className="mt-1 grid gap-0.5 text-sm">{(m.top ?? []).slice(0, 4).map((t, i) => <li key={i} className="flex justify-between"><span>{i + 1}. {DAYS[t.dow]} {hh(t.hour)}</span><span className="tabular text-ink-soft dark:text-parchment/60">{t.score.toFixed(1)}×</span></li>)}</ol>
+      <ol className="mt-1 grid gap-0.5 text-sm">{(m.top ?? []).slice(0, 4).map((t, i) => <li key={i} className="flex justify-between"><span>{i + 1}. {DAYS[t.dow]} {hh(t.hour)}</span><span className="tabular text-parchment/55">{t.score.toFixed(1)}×</span></li>)}</ol>
     </Card>
   );
 }
@@ -124,20 +124,20 @@ function AutopilotCard({ a, best }: { a: Auto; best: Record<string, Model> }) {
       <SectionTitle right={<Button variant={a.enabled ? "default" : "primary"} disabled={st.busy} onClick={() => set({ enabled: !a.enabled })}><Rocket size={15} /> {a.enabled ? "Turn off" : "Turn on Autopilot"}</Button>}>
         <span className="inline-flex items-center gap-2"><Radar size={18} /> Autopilot · {a.enabled ? <span className="text-emerald-700 dark:text-emerald-300">ON</span> : "off"}</span>
       </SectionTitle>
-      <p className="text-sm">Every morning it fills the next {a.days_ahead} days: on each posting day without a post, it schedules your next <b>checked</b> reel at that day's best time for each platform. It never schedules a reel you haven't ticked, and you can cancel any slot on the reel's page. <span className="text-ink-soft dark:text-parchment/60">{checked} checked reel{checked === 1 ? "" : "s"} ready.</span></p>
+      <p className="text-sm">Every morning it fills the next {a.days_ahead} days: on each posting day without a post, it schedules your next <b>checked</b> reel at that day's best time for each platform. It never schedules a reel you haven't ticked, and you can cancel any slot on the reel's page. <span className="text-parchment/55">{checked} checked reel{checked === 1 ? "" : "s"} ready.</span></p>
       <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
         <span className="flex flex-wrap items-center gap-1.5"><b>Days:</b>{[1, 2, 3, 4, 5, 6, 0].map((d) => { const on = a.post_days.includes(d);
           return <button key={d} disabled={st.busy} onClick={() => set({ post_days: on ? a.post_days.filter((x) => x !== d) : [...a.post_days, d] })} className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${on ? "bg-gold text-night-950 ring-gold-deep" : "ring-parchment-deep dark:ring-night-700"}`}>{DAYS[d]}</button>; })}</span>
         <span className="flex flex-wrap items-center gap-1.5"><b>Platforms:</b>{["instagram", "youtube", "facebook"].map((p) => { const on = a.platforms.includes(p);
           return <button key={p} disabled={st.busy} onClick={() => set({ platforms: on ? a.platforms.filter((x) => x !== p) : [...a.platforms, p] })} className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${on ? "bg-gold text-night-950 ring-gold-deep" : "ring-parchment-deep dark:ring-night-700"}`}>{PL[p]}</button>; })}</span>
       </div>
-      {best.youtube?.top?.[0] && <p className="mt-3 text-xs text-ink-soft dark:text-parchment/60">Tip from the data: {DAYS[best.youtube.top[0].dow]} {hh(best.youtube.top[0].hour)} is YouTube's strongest slot{!a.post_days.includes(best.youtube.top[0].dow) ? ` and ${DAYS[best.youtube.top[0].dow]} isn't one of your posting days yet` : ""}.</p>}
+      {best.youtube?.top?.[0] && <p className="mt-3 text-xs text-parchment/55">Tip from the data: {DAYS[best.youtube.top[0].dow]} {hh(best.youtube.top[0].hour)} is YouTube's strongest slot{!a.post_days.includes(best.youtube.top[0].dow) ? ` and ${DAYS[best.youtube.top[0].dow]} isn't one of your posting days yet` : ""}.</p>}
       {st.msg && <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-300">{st.msg}</p>}
       {st.err && <p className="mt-2 text-sm text-vermilion">{st.err}</p>}
       <p className="mb-1 mt-4 flex items-center gap-1.5 text-sm font-semibold"><CalendarClock size={15} /> Scheduled</p>
       {upcoming.length ? <ul className="grid gap-1 text-sm">{upcoming.map((p) => <li key={p.id} className="flex flex-wrap gap-2"><Link className="font-mono text-gold-deep dark:text-gold" to={`/reels/${code[p.reel_id]}`}>{code[p.reel_id]}</Link>{PL[p.platform]} · {new Date(p.scheduled_for!).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} IST{(p as any).scheduled_by === "autopilot" && <span className="rounded-full bg-emerald-100 px-2 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">autopilot</span>}</li>)}</ul>
-        : <p className="text-sm text-ink-soft dark:text-parchment/60">Nothing scheduled yet.</p>}
-      {a.last_run?.at && <p className="mt-2 text-[11px] text-ink-soft dark:text-parchment/60">Last autopilot run {new Date(a.last_run.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} · scheduled {a.last_run.scheduled?.length ?? 0}</p>}
+        : <p className="text-sm text-parchment/55">Nothing scheduled yet.</p>}
+      {a.last_run?.at && <p className="mt-2 text-[11px] text-parchment/55">Last autopilot run {new Date(a.last_run.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} · scheduled {a.last_run.scheduled?.length ?? 0}</p>}
     </Card>
   );
 }
@@ -159,16 +159,16 @@ function PeersCard({ peers, n }: { peers: Peer[]; n: (id: string) => number }) {
     <Card>
       <SectionTitle>Channels we learn from</SectionTitle>
       <form className="mb-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (f.handle.trim()) add(); }}>
-        <select aria-label="Platform" value={f.platform} onChange={(e) => setF({ ...f, platform: e.target.value })} className="rounded-lg border border-parchment-deep bg-white/80 px-2 py-1.5 text-sm dark:border-night-700 dark:bg-night-950"><option value="instagram">Instagram</option><option value="youtube">YouTube</option></select>
-        <input aria-label="Username or @handle" value={f.handle} onChange={(e) => setF({ ...f, handle: e.target.value })} placeholder={f.platform === "instagram" ? "username (a public creator/business account)" : "@handle"} className="min-w-0 flex-1 rounded-lg border border-parchment-deep bg-white/80 px-2.5 py-1.5 text-sm dark:border-night-700 dark:bg-night-950" />
+        <select aria-label="Platform" value={f.platform} onChange={(e) => setF({ ...f, platform: e.target.value })} className="rounded-lg border border-white/10 bg-white/[.03] px-2 py-1.5 text-sm "><option value="instagram">Instagram</option><option value="youtube">YouTube</option></select>
+        <input aria-label="Username or @handle" value={f.handle} onChange={(e) => setF({ ...f, handle: e.target.value })} placeholder={f.platform === "instagram" ? "username (a public creator/business account)" : "@handle"} className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[.03] px-2.5 py-1.5 text-sm " />
         <Button size="sm" type="submit" disabled={st.busy || !f.handle.trim()}><Plus size={14} /> Add</Button>
       </form>
       {st.msg && <p className="mb-2 text-sm text-emerald-700 dark:text-emerald-300">{st.msg}</p>}
       {st.err && <p className="mb-2 text-sm text-vermilion">{st.err}</p>}
       <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
-        <thead><tr className="text-left text-xs uppercase tracking-wider text-ink-soft dark:text-parchment/60"><th className="py-1.5">Channel</th><th>Platform</th><th className="text-right">Followers</th><th className="text-right">Posts read</th><th className="pl-3">Status</th><th /></tr></thead>
+        <thead><tr className="text-left text-xs uppercase tracking-wider text-parchment/55"><th className="py-1.5">Channel</th><th>Platform</th><th className="text-right">Followers</th><th className="text-right">Posts read</th><th className="pl-3">Status</th><th /></tr></thead>
         <tbody>{list.map((p) => (
-          <tr key={p.id} className={`border-t border-parchment-deep dark:border-night-700 ${p.active ? "" : "opacity-50"}`}>
+          <tr key={p.id} className={`border-t border-white/10 ${p.active ? "" : "opacity-50"}`}>
             <td className="py-1.5 pr-2">{p.title ?? p.handle} <span className="text-xs text-ink-soft">{p.handle.startsWith("#") ? "" : p.handle}</span></td>
             <td>{PL[p.platform]}</td>
             <td className="tabular text-right">{p.followers ? (p.followers >= 1e6 ? `${(p.followers / 1e6).toFixed(1)}M` : `${Math.round(p.followers / 1e3)}k`) : "—"}</td>
