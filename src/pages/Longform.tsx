@@ -4,7 +4,7 @@ import { CheckCircle2, Circle } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, CopyButton, ErrorNote, SectionTitle, Spinner, StageBadge } from "../components/ui";
-import { mediaUrl, studio, usePublications, useReel } from "../lib/api";
+import { mediaUrl, studio, usePublications, useReel, useReels } from "../lib/api";
 import { supabase } from "../lib/supabase";
 import type { Stage } from "../lib/types";
 import { W } from "../lib/channel";
@@ -75,6 +75,10 @@ function Detail({ row, many }: { row: Row; many: boolean }) {
   const thumb = useQuery({ enabled: !!p.thumb_path, queryKey: ["media-path", p.thumb_path], queryFn: () => mediaUrl({ store: "supabase", path: p.thumb_path!, url: null }) });
   const beatTitle = Object.fromEntries((p.acts ?? []).flatMap((a) => a.beats).map((b) => [b.id, b.title]));
   const done = (p.progress ?? []).filter((s) => s.done).length;
+  const [tab, setTab] = useState<"overview" | "chapters" | "research" | "publish">("overview");
+  const reels = useReels();
+  const stageOf = (id: string) => reels.data?.find((r) => r.code === id)?.stage as Stage | undefined;
+  const TABS = [["overview", "Overview"], ["chapters", `Chapters · ${(p.acts ?? []).flatMap((a) => a.beats).length || p.beats_plan?.length || 0}`], ["research", "Research"], ["publish", "Publish"]] as const;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div>
@@ -85,8 +89,25 @@ function Detail({ row, many }: { row: Row; many: boolean }) {
         <p className="mt-2 text-sm text-ink-soft dark:text-parchment/60">{[p.length ? `${p.length} long` : null, p.frame, !p.length && p.target_min ? `${p.target_min} min` : null].filter(Boolean).join(" · ")}</p>
       </div>
 
-      <PostCard code={row.code} />
+      <div className="h-2 overflow-hidden rounded-full bg-white/10" title={`${done} of ${p.progress?.length ?? 0} steps done`}><div className="h-full rounded-full bg-gradient-to-r from-gold to-emerald-400" style={{ width: `${(done / Math.max(1, p.progress?.length ?? 1)) * 100}%` }} /></div>
+      <div className="-mt-3 text-xs text-parchment/50">{done} of {p.progress?.length ?? 0} production steps done</div>
+      <div className="flex gap-1 overflow-x-auto rounded-xl bg-white/5 p-0.5 ring-1 ring-white/10 sm:w-fit">
+        {TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={clsx("shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-semibold", tab === k ? "bg-gold text-night-950" : "text-parchment/60")}>{l}</button>)}
+      </div>
+
+      {tab === "overview" && <>
       {(preview.data || p.master) && <Watch code={row.code} preview={preview.data ?? null} master={p.master} />}
+      {p.derived_reels?.length ? (
+        <section>
+          <SectionTitle>Reels cut from this video · {p.derived_reels.length}{p.derived_target ? ` of ${p.derived_target}` : ""}</SectionTitle>
+          <div className="grid gap-2 sm:grid-cols-2">{p.derived_reels.map((d) => { const st = stageOf(d.id); return (
+            <Link key={d.id} to={st ? `/reels/${d.id}` : "#"} className="flex items-center gap-3 rounded-xl bg-white/[.03] p-3 ring-1 ring-white/5 hover:ring-gold/40">
+              <span className="font-mono text-xs font-bold text-gold">{d.id}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold">{d.title}</span>{st ? <StageBadge stage={st} /> : <span className="text-[11px] text-parchment/40">planned</span>}
+            </Link>); })}</div>
+        </section>) : null}
+      </>}
+      {tab === "publish" && <>
+      <PostCard code={row.code} />
       {(thumb.data || p.youtube_description) && (
         <div className="grid gap-6 xl:grid-cols-2">
           {thumb.data && <Card><SectionTitle>YouTube thumbnail</SectionTitle><img src={thumb.data} alt="Wide YouTube thumbnail" className="aspect-video w-full rounded-xl" /></Card>}
@@ -94,6 +115,8 @@ function Detail({ row, many }: { row: Row; many: boolean }) {
         </div>
       )}
 
+      </>}
+      {tab === "overview" && <>
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <SectionTitle right={<span className="text-sm text-ink-soft">{done}/{p.progress?.length ?? 0}</span>}>Progress</SectionTitle>
@@ -109,6 +132,8 @@ function Detail({ row, many }: { row: Row; many: boolean }) {
         </Card>
       </div>
 
+      </>}
+      {tab === "research" && <>
       {p.opening_sloka && (
         <Card>
           <SectionTitle>{W.opening} {p.opening_sloka.ref}</SectionTitle>
@@ -131,6 +156,9 @@ function Detail({ row, many }: { row: Row; many: boolean }) {
         </div>
       ) : null}
 
+      </>}
+      {tab === "chapters" && <>
+      {!(p.acts ?? []).length && p.beats_plan?.length ? <Card><SectionTitle>Planned beats</SectionTitle><ol className="list-decimal space-y-1 pl-5 text-sm">{p.beats_plan.map((b) => <li key={b}>{b}</li>)}</ol></Card> : null}
       <section>
         <SectionTitle>Beats</SectionTitle>
         <div className="grid gap-5">{(p.acts ?? []).map((a) => (
@@ -147,6 +175,8 @@ function Detail({ row, many }: { row: Row; many: boolean }) {
         ))}</div>
       </section>
 
+      </>}
+      {tab === "research" && <>
       {p.retention && (
         <Card>
           <SectionTitle>Keeping viewers to the end</SectionTitle>
@@ -190,6 +220,7 @@ function Detail({ row, many }: { row: Row; many: boolean }) {
           {p.sargas_read && <p className="mt-1 text-sm"><span className="font-semibold">Read: </span>{p.sargas_read}</p>}
         </Card>
       )}
+      </>}
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, CopyButton, ErrorNote, SectionTitle, Spinner, fmtDate } from "../components/ui";
 import { mediaUrl, studio, useChannels, useConnections } from "../lib/api";
+import { MEDIA_BUCKET, supabase } from "../lib/supabase";
+import clsx from "clsx";
 import { IG } from "../lib/channel";
 
 type Step = { step: string; ok: boolean; detail?: string };
@@ -19,87 +21,133 @@ const ASSETS = [
 const HIGHLIGHTS: [string, string][] = [["START", "start_here"], ["SCIENCE", "science_wala_sach"], ["ITIHAAS", "itihaas_ke_raaz"], ["JAANWAR", "jaanwaron_ki_duniya"], ["ANTRIKSH", "antriksh"],
   ["AJOOBE", "desh_ke_ajoobe"], ["MYTH?", "myth_or_fact"], ["KHAANA", "khaane_ka_itihaas"], ["PAISA", "paise_ki_kahani"], ["SHABD", "shabdon_ki_kahani"], ["SOURCES", "sources"]];
 
+// Profiles (owner, Dec 4 2026: "profile preview + checklist"): per platform a phone preview of how the profile reads, a checklist
+// (auto-applied steps tick themselves; hand steps you tick here, saved in channels.applied.checked), and every field with Copy.
+type P = Record<string, any>;
 export default function Profiles() {
   const ch = useChannels();
   const conn = useConnections();
+  const [pf, setPf] = useState<"instagram" | "youtube" | "facebook">("instagram");
+  const kit = useQuery({ queryKey: ["brand-list"], staleTime: 10 * 60e3, queryFn: async () => { const { data } = await supabase.storage.from(MEDIA_BUCKET).list("brand", { limit: 200 }); return new Set((data ?? []).map((f) => f.name)); } });
   if (ch.isLoading) return <Spinner label="Loading profiles…" />;
   if (ch.error) return <ErrorNote error={ch.error} />;
   const by = Object.fromEntries((ch.data ?? []).map((c) => [c.platform, c]));
-  const ig = (by.instagram?.profile ?? {}) as Record<string, any>;
-  const yt = (by.youtube?.profile ?? {}) as Record<string, any>;
-  const fb = (by.facebook?.profile ?? {}) as Record<string, any>;
-  const applied = (by.youtube?.applied ?? {}) as { at?: string; by?: string; steps?: Step[] };
-
+  const ig = (by.instagram?.profile ?? {}) as P, yt = (by.youtube?.profile ?? {}) as P, fb = (by.facebook?.profile ?? {}) as P;
+  const has = (f: string) => kit.data?.has(f) ?? false;
+  const assets = ASSETS.filter((a) => has(a.file));
+  const highlights = HIGHLIGHTS.filter(([, f]) => has(`ig_highlight_${f}.png`));
+  const TABS = [["instagram", Instagram, "Instagram"], ["youtube", Youtube, "YouTube"], ["facebook", Facebook, "Facebook"]] as const;
+  const applied = (k: string) => (by[k]?.applied ?? {}) as { at?: string; by?: string; steps?: Step[]; checked?: string[] };
+  const todo: Record<string, { label: string; auto?: boolean }[]> = {
+    instagram: [{ label: "Profile picture (avatar_1080.png)" }, { label: "Name" }, { label: "Bio" }, { label: "Link to YouTube" }, { label: "Category label shown" }, ...(ig.settings ?? []).map((t: string) => ({ label: t }))],
+    youtube: [...(applied("youtube").steps ?? []).map((x) => ({ label: x.step, auto: x.ok })), ...(yt.manual ?? []).map((t: string) => ({ label: t }))],
+    facebook: [...(applied("facebook").steps ?? []).map((x) => ({ label: x.step, auto: x.ok })), ...(fb.manual ?? []).map((t: string) => ({ label: t }))],
+  };
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div>
         <h1 className="font-display text-3xl font-extrabold tracking-wide">Profiles</h1>
-        <p className="mt-1 text-sm text-ink-soft dark:text-parchment/60">Brand kit and profile text for every platform. YouTube applies from here; Instagram and Facebook don't let apps edit profiles, so copy each field in.</p>
+        <p className="mt-1 text-sm text-parchment/55">How each profile reads to a new visitor, what is still missing, and every field ready to copy. YouTube and Facebook apply from here; Instagram doesn't let apps edit profiles.</p>
+      </div>
+      <div className="flex rounded-xl bg-white/5 p-0.5 ring-1 ring-white/10 sm:w-fit">
+        {TABS.map(([k, I, l]) => <button key={k} onClick={() => setPf(k)} className={clsx("flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-semibold", pf === k ? "bg-gold text-night-950" : "text-parchment/60")}><I size={15} />{l}</button>)}
       </div>
 
-      <Card>
-        <SectionTitle>Brand kit</SectionTitle>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{ASSETS.map((a) => <Asset key={a.file} {...a} />)}</div>
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <SectionTitle right={<a href={IG.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-gold-deep dark:text-gold">Open <ExternalLink size={13} /></a>}>
-            <span className="inline-flex items-center gap-2"><Instagram size={18} /> Instagram · @{ig.username}</span>
-          </SectionTitle>
-          <p className="mb-3 rounded-xl bg-black/[.04] p-3 text-sm dark:bg-white/5">No auto-apply for Instagram: Meta doesn't let any app change an Instagram profile picture, name, bio or links. Do it once in the app: Instagram → Profile → <b>Edit profile</b>, copying each field:</p>
-          <div className="grid gap-3">
-            <Field label="Profile picture" note="Edit picture → choose avatar_1080.png from the brand kit above" />
-            <Field label="Name (searchable)" text={ig.name} limit={64} />
-            <Field label="Bio" text={ig.bio} limit={150} />
-            {(ig.links ?? [{ title: ig.link_title, url: ig.link }]).map((l: { title: string; url: string }) => <Field key={l.url} label={`Link · title “${l.title}”`} text={l.url} />)}
-            <Field label="Category" text={ig.category} />
+      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="mx-auto w-full max-w-[340px]"><PhoneMock pf={pf} p={pf === "instagram" ? ig : pf === "youtube" ? yt : fb} highlights={highlights.map(([l]) => l)} /></div>
+        <div className="grid content-start gap-4">
+          <Check pf={pf} items={todo[pf]} checked={applied(pf).checked ?? []} />
+          {pf === "youtube" && <Card><ApplyBrand connected={!!conn.data?.providers.youtube?.connected} needs="YouTube" action="youtube_brand" label="Apply brand to YouTube" what="Uploads the banner and watermark, sets the description, keywords, country and language, and creates the series playlist." /><Applied applied={applied("youtube")} /></Card>}
+          {pf === "facebook" && <Card><ApplyBrand connected={!!conn.data?.providers.facebook?.connected} needs="the Facebook Page" action="facebook_brand" label="Apply brand to Facebook" what="Sets the Page's intro, description, website, cover photo and profile picture." /><Applied applied={applied("facebook")} /></Card>}
+          <div className="grid gap-3 xl:grid-cols-2">
+            {pf === "instagram" && <>
+              <Field label="Name (searchable)" text={ig.name} limit={64} />
+              <Field label="Category" text={ig.category} />
+              <div className="xl:col-span-2"><Field label="Bio" text={ig.bio} limit={150} /></div>
+              {(ig.links ?? [{ title: ig.link_title, url: ig.link }]).map((l: { title: string; url: string }) => <Field key={l.url} label={`Link · “${l.title}”`} text={l.url} />)}
+            </>}
+            {pf === "youtube" && <>
+              <div className="xl:col-span-2"><Field label="Description" text={yt.description} limit={1000} /></div>
+              <Field label="Keywords" text={(yt.keywords ?? []).join(", ")} />
+              <Field label="Series playlist" text={yt.playlist?.title} />
+            </>}
+            {pf === "facebook" && <>
+              <Field label="Page name" text={fb.page_name ?? fb.name} limit={75} />
+              <Field label="Category" text={fb.category} />
+              <Field label="Intro (bio)" text={fb.intro} limit={101} />
+              <Field label="Website" text={fb.website} />
+              <div className="xl:col-span-2"><Field label="About" text={fb.about} /></div>
+            </>}
           </div>
-          <Checklist items={ig.settings} />
-          <p className="mb-2 mt-4 text-sm font-semibold">Story highlight covers</p>
-          <p className="mb-3 text-xs text-ink-soft dark:text-parchment/60">Post a cover as a story → add it to a new highlight → Edit highlight → Edit cover. Then add each new reel to its category's highlight.</p>
-          <div className="grid grid-cols-4 gap-3 sm:grid-cols-6">{HIGHLIGHTS.map(([label, f]) => <Highlight key={f} label={label} file={`ig_highlight_${f}.png`} />)}</div>
-        </Card>
-
-        <Card>
-          <SectionTitle right={<a href="https://studio.youtube.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-gold-deep dark:text-gold">YouTube Studio <ExternalLink size={13} /></a>}>
-            <span className="inline-flex items-center gap-2"><Youtube size={18} /> YouTube · {yt.handle}</span>
-          </SectionTitle>
-          <ApplyBrand connected={!!conn.data?.providers.youtube?.connected} needs="YouTube" action="youtube_brand" label="Apply brand to YouTube"
-            what="Uploads the banner and watermark, sets the description, keywords, country and language, and creates the series playlist (new posts go into it automatically)." />
-          <Applied applied={applied} />
-          <div className="mt-4 grid gap-3">
-            <Field label="Description" text={yt.description} limit={1000} />
-            <Field label="Keywords" text={(yt.keywords ?? []).join(", ")} />
-            <Field label="Series playlist" text={yt.playlist?.title} />
+          <div className="flex flex-wrap gap-2">
+            {pf === "instagram" && <LinkOut href={IG.url}>Open Instagram</LinkOut>}
+            {pf === "youtube" && <LinkOut href="https://studio.youtube.com/">YouTube Studio</LinkOut>}
+            {pf === "facebook" && fb.url && <LinkOut href={fb.url}>Open the Page</LinkOut>}
           </div>
-          <p className="mt-4 text-sm font-semibold">Still done by hand in YouTube Studio (the API can't):</p>
-          <Checklist items={yt.manual} />
-        </Card>
-      </div>
-      <Card>
-        <SectionTitle right={fb.url && <a href={fb.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-gold-deep dark:text-gold">Open Page <ExternalLink size={13} /></a>}>
-          <span className="inline-flex items-center gap-2"><Facebook size={18} /> Facebook Page · {fb.page_name}</span>
-        </SectionTitle>
-        <ApplyBrand connected={!!conn.data?.providers.facebook?.connected} needs="the Facebook Page (step 5)" action="facebook_brand" label="Apply brand to Facebook"
-          what="Sets the Page's intro, description, website, cover photo and profile picture. Needs pages_manage_metadata on the Meta login; any step Meta refuses can be done by hand with the fields below." />
-        <Applied applied={(by.facebook?.applied ?? {}) as { at?: string; by?: string; steps?: Step[] }} />
-        <p className="mb-3 mt-4 text-sm text-ink-soft dark:text-parchment/60">By hand: your Page → <b>Edit</b> (or Settings → Page setup). Copy each field:</p>
-        <div className="grid gap-3 lg:grid-cols-2">
-          <Field label="Profile picture" note="avatar_1080.png from the brand kit above" />
-          <Field label="Cover photo" note="facebook_cover_1640x924.jpg from the brand kit above" />
-          <Field label="Page name" text={fb.page_name} limit={75} />
-          <Field label="Username" text={fb.username} />
-          <Field label="Category" text={fb.category} />
-          <Field label="Intro (bio)" text={fb.intro} limit={101} />
-          <Field label="Website" text={fb.website} />
-          <Field label="Action button" text={fb.button} />
-          <div className="lg:col-span-2"><Field label="About / description" text={fb.about} /></div>
         </div>
-      </Card>
-      <p className="text-xs text-ink-soft dark:text-parchment/60">Source: <code>brand/profiles.json</code> and <code>brand/make_brand.py</code> in the repo; <code>brand/make_social_kit.py</code> (Facebook + Instagram art); <code>python3 scripts/brand.py --no-render</code> uploads the kit and refreshes this page.</p>
+      </div>
+
+      {assets.length > 0 && (
+        <Card>
+          <SectionTitle>Brand kit</SectionTitle>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">{assets.map((a) => <Asset key={a.file} {...a} />)}</div>
+          {highlights.length > 0 && <><p className="mb-3 mt-5 text-sm font-semibold">Story highlight covers</p><div className="grid grid-cols-4 gap-3 sm:grid-cols-6">{highlights.map(([label, f]) => <Highlight key={f} label={label} file={`ig_highlight_${f}.png`} />)}</div></>}
+        </Card>)}
     </div>
   );
+}
+
+const LinkOut = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl bg-white/5 px-3 py-2 text-sm font-semibold ring-1 ring-white/10 hover:ring-gold/40">{children} <ExternalLink size={13} /></a>;
+
+function PhoneMock({ pf, p, highlights }: { pf: string; p: P; highlights: string[] }) {
+  const av = useQuery({ queryKey: ["brand", pf === "youtube" ? "youtube_profile_800.png" : "avatar_1080.png"], staleTime: 45 * 60e3, queryFn: () => mediaUrl({ store: "supabase", path: `brand/${pf === "youtube" ? "youtube_profile_800.png" : "avatar_1080.png"}`, url: null }) });
+  const cover = useQuery({ enabled: pf !== "instagram", queryKey: ["brand", pf === "youtube" ? "youtube_banner_2560x1440.jpg" : "facebook_cover_1640x924.jpg"], staleTime: 45 * 60e3, queryFn: () => mediaUrl({ store: "supabase", path: `brand/${pf === "youtube" ? "youtube_banner_2560x1440.jpg" : "facebook_cover_1640x924.jpg"}`, url: null }) });
+  const name = pf === "facebook" ? (p.page_name ?? p.name) : p.name, bio = pf === "instagram" ? p.bio : pf === "youtube" ? p.description : p.intro;
+  return (
+    <div className="rounded-[2.2rem] bg-black p-2.5 shadow-2xl ring-1 ring-white/15">
+      <div className="overflow-hidden rounded-[1.8rem] bg-[#0f0f0f] text-white">
+        <div className="flex justify-center py-1.5"><span className="h-1.5 w-16 rounded-full bg-white/15" /></div>
+        {pf !== "instagram" && (cover.data ? <img src={cover.data} alt="" className={clsx("w-full object-cover", pf === "youtube" ? "aspect-[6.2/1]" : "aspect-[16/9]")} /> : <div className="aspect-[6.2/1] bg-white/5" />)}
+        <div className="p-4">
+          <div className={clsx("flex items-center gap-4", pf === "facebook" && "-mt-12")}>
+            {av.data ? <img src={av.data} alt="" className="h-20 w-20 shrink-0 rounded-full object-cover ring-2 ring-white/20" /> : <div className="h-20 w-20 shrink-0 rounded-full bg-white/10" />}
+            {pf === "instagram" && <div className="grid flex-1 grid-cols-3 text-center text-xs"><span><b className="block text-sm">—</b>posts</span><span><b className="block text-sm">—</b>followers</span><span><b className="block text-sm">—</b>following</span></div>}
+          </div>
+          <div className="mt-3 text-sm font-bold">{name}</div>
+          <div className="text-xs text-white/50">{pf === "instagram" ? p.category : pf === "youtube" ? p.handle : p.category}</div>
+          {bio && <p className={clsx("mt-1.5 whitespace-pre-line text-[12.5px] leading-snug text-white/90", pf === "youtube" && "line-clamp-3")}>{bio}</p>}
+          {pf === "instagram" && (p.link || p.links?.[0]) && <div className="mt-1 truncate text-[12.5px] font-semibold text-sky-300">🔗 {(p.links?.[0]?.url ?? p.link).replace(/^https?:\/\/(www\.)?/, "")}</div>}
+          {pf === "facebook" && p.website && <div className="mt-1 truncate text-[12.5px] text-sky-300">{p.website.replace(/^https?:\/\/(www\.)?/, "")}</div>}
+          <div className="mt-3 grid grid-cols-2 gap-1.5"><span className="rounded-lg bg-sky-500 py-1.5 text-center text-xs font-bold">{pf === "youtube" ? "Subscribe" : "Follow"}</span><span className="rounded-lg bg-white/10 py-1.5 text-center text-xs font-bold">Message</span></div>
+          {pf === "instagram" && highlights.length > 0 && <div className="mt-3 flex gap-3 overflow-hidden">{highlights.slice(0, 5).map((h) => <span key={h} className="grid justify-items-center gap-1 text-[9px]"><span className="h-12 w-12 rounded-full bg-white/10 ring-1 ring-white/20" />{h}</span>)}</div>}
+          <div className="mt-3 grid grid-cols-3 gap-0.5">{Array.from({ length: 6 }, (_, i) => <span key={i} className={clsx("bg-white/[.06]", pf === "youtube" ? "aspect-[9/16]" : "aspect-[3/4]")} />)}</div>
+        </div>
+      </div>
+    </div>);
+}
+
+function Check({ pf, items, checked }: { pf: string; items: { label: string; auto?: boolean }[]; checked: string[] }) {
+  const qc = useQueryClient();
+  const [local, setLocal] = useState<string[]>(checked);
+  const done = (l: string, auto?: boolean) => auto || local.includes(l);
+  const n = items.filter((i) => done(i.label, i.auto)).length;
+  const toggle = async (l: string) => {
+    const next = local.includes(l) ? local.filter((x) => x !== l) : [...local, l]; setLocal(next);
+    const { data } = await supabase.from("channels").select("applied").eq("platform", pf).single();
+    await supabase.from("channels").update({ applied: { ...((data?.applied as object) ?? {}), checked: next } }).eq("platform", pf);
+    qc.invalidateQueries({ queryKey: ["channels"] });
+  };
+  if (!items.length) return null;
+  return (
+    <section className="rounded-2xl bg-white/[.025] p-4 ring-1 ring-white/5">
+      <div className="mb-2 flex items-center gap-2"><h2 className="text-sm font-bold uppercase tracking-[0.16em] text-parchment/80">Checklist</h2><span className="tabular ml-auto text-xs font-semibold text-parchment/60">{n} of {items.length} done</span></div>
+      <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-emerald-400 transition-[width]" style={{ width: `${(n / items.length) * 100}%` }} /></div>
+      <ul className="grid gap-1">{items.map((i) => { const d = done(i.label, i.auto); return (
+        <li key={i.label}><button disabled={i.auto} onClick={() => toggle(i.label)} className="flex w-full items-start gap-2.5 rounded-lg p-1.5 text-left text-sm hover:bg-white/5 disabled:cursor-default">
+          {d ? <CheckCircle2 size={17} className="mt-px shrink-0 text-emerald-400" /> : <span className="mt-0.5 h-4 w-4 shrink-0 rounded-full ring-2 ring-parchment/30" />}
+          <span className={clsx("min-w-0", d && "text-parchment/50 line-through")}>{i.label}{i.auto && <span className="ml-1.5 rounded-full bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-300 no-underline">applied</span>}</span>
+        </button></li>); })}</ul>
+    </section>);
 }
 
 function Asset({ file, label, size, round, wide }: { file: string; label: string; size: string; round?: boolean; wide?: boolean }) {
@@ -129,10 +177,6 @@ function Field({ label, text, limit, note }: { label: string; text?: string; lim
     </div>
   );
 }
-
-const Checklist = ({ items }: { items?: string[] }) => !items?.length ? null : (
-  <ul className="mt-3 grid gap-1.5 text-sm">{items.map((t) => <li key={t} className="flex gap-2"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />{t}</li>)}</ul>
-);
 
 const Steps = ({ steps }: { steps: Step[] }) => (
   <ul className="grid gap-1.5">{steps.map((s) => (
