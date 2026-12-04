@@ -11,8 +11,8 @@ async function must<T>(p: PromiseLike<{ data: unknown; error: { message: string 
 const REEL_LIST = "id,series_id,code,plan_no,title,kind,stage,source_ref,art_cost,plan_note,hook_hi,hook_en,length_s,reviewed,reviewed_at,updated_at,created_at,hashtags,captions,verify_note,notes,follows:script->>follows,category:script->>category,hook_score:script->hook_options->0->>score,requested_at,request_pos,request_note,requested_by";
 
 // the pipeline: every reel except dropped / merged ones
-export const useReels = () =>
-  useQuery({ queryKey: ["reels"], refetchInterval: 60e3, queryFn: async () => (await must<Reel[]>(supabase.from("reels").select(REEL_LIST).neq("stage", "dropped").order("plan_no", { ascending: true, nullsFirst: false }))).filter((r) => r.kind !== "longform") });   // long-form rows (if any) stay out of reel lists
+export const useReels = (opts?: { longform?: boolean }) =>
+  useQuery({ queryKey: ["reels", opts?.longform ? "with-longform" : "reels-only"], refetchInterval: 60e3, queryFn: async () => (await must<Reel[]>(supabase.from("reels").select(REEL_LIST).neq("stage", "dropped").order("plan_no", { ascending: true, nullsFirst: false }))).filter((r) => opts?.longform || r.kind !== "longform") });   // long-form rows stay out of reel lists unless asked for (For you, Board)
 export const useDroppedReels = () =>
   useQuery({ queryKey: ["reels", "dropped"], queryFn: () => must<Reel[]>(supabase.from("reels").select(REEL_LIST).eq("stage", "dropped").order("plan_no", { ascending: true })) });
 

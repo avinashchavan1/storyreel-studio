@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { ArrowLeft, ArrowRight, Stamp, CheckCircle2, Download, ExternalLink, FileText, Loader2, Pencil, Send, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, Card, Code, CopyButton, Empty, ErrorNote, LinkButton, PubBadge, SectionTitle, Spinner, StageBadge, fmtBytes, fmtDate, fmtLen } from "../components/ui";
 import { mediaUrl, studio, type ProviderStatus, useConnections, useReels, useFiles, useJobs, useMediaUrl, usePublications, usePublishNow, useReel, useSaveCaptions, useSetStage, useUpdateReel, useUpsertPublication, type PublishJob } from "../lib/api";
@@ -354,17 +355,19 @@ function NotesTab({ r }: { r: Reel }) {
 // One-tap approve (owner, Dec 4 2026): a bar on top of every reel in review, the same as ticking "I checked the citations"
 // on Publish (every claim is marked checked). After approving, it offers the next reel waiting for you.
 function ApproveBar({ r, hasVideo }: { r: Reel; hasVideo: boolean }) {
+  const qc = useQueryClient();
   const update = useUpdateReel(), cp = useClaimProgress(r), reels = useReels(), nav = useNavigate();
   const queue = (reels.data ?? []).filter((x) => x.stage === "review" && x.id !== r.id);
   const next = queue[0];
   if (r.stage === "approved" && r.reviewed) return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-500/10 p-3 ring-1 ring-emerald-400/30">
-      <CheckCircle2 size={18} className="text-emerald-300" /><span className="text-sm font-semibold text-emerald-200">Approved{r.reviewed_at ? ` ${fmtDate(r.reviewed_at)}` : ""}. It posts at its slot.</span>
+      <CheckCircle2 size={18} className="text-emerald-300" /><span className="text-sm font-semibold text-emerald-200">Approved{r.reviewed_at ? ` ${fmtDate(r.reviewed_at)}` : ""}.{r.kind === "longform" ? " Autopilot posts it to YouTube on the next free Sunday, 11:00 AM IST." : " It posts at its slot."}</span>
       {next && <Link to={`/reels/${next.code}`} className="ml-auto flex items-center gap-1 rounded-xl bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/15">Next to watch: {next.code} <ArrowRight size={14} /></Link>}
     </div>);
   if (r.stage !== "review") return null;
   const approve = () => { const now = new Date().toISOString();
-    update.mutate({ reel: r, patch: { reviewed: true, reviewed_at: now, claim_checks: Object.fromEntries(cp.list.map((c) => [c.claim, cp.checks[c.claim] ?? now])), stage: "approved" }, action: "citations reviewed" }); };
+    update.mutate({ reel: r, patch: { reviewed: true, reviewed_at: now, claim_checks: Object.fromEntries(cp.list.map((c) => [c.claim, cp.checks[c.claim] ?? now])), stage: "approved" }, action: "citations reviewed" },
+      { onSuccess: () => { void studio("autopilot_run").catch(() => null).finally(() => qc.invalidateQueries({ queryKey: ["pubs"] })); } }); };   // give it a slot right away, not at the next daily run
   return (
     <div className="sticky top-[104px] z-10 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-500/10 p-3 ring-1 ring-amber-400/40 backdrop-blur lg:top-3">
       <Stamp size={18} className="shrink-0 text-amber-300" />

@@ -28,7 +28,7 @@ function colOf(r: Reel, pubs: Publication[]) {
 }
 
 export default function Reels() {
-  const { data, isLoading, error } = useReels();
+  const { data, isLoading, error } = useReels({ longform: true });
   const pubs = usePublications(), files = useAllFiles(), series = useSeries();
   const covers = useMemo(() => Object.fromEntries((files.data ?? []).filter((f) => f.kind === "thumbnail" && f.reel_id).map((f) => [f.reel_id!, f])), [files.data]);
   const [params, setParams] = useSearchParams();
@@ -110,9 +110,9 @@ function Card({ r, cover, slot, col }: { r: Reel; cover?: FileRow; slot?: string
   return (
     <Link to={`/reels/${r.code}`} className={clsx("group block overflow-hidden rounded-xl bg-night-900 ring-1 transition hover:-translate-y-0.5 hover:ring-gold/50", col === "review" ? "ring-amber-400/30" : "ring-white/5")}>
       <div className="flex gap-3 p-2.5">
-        <Thumb f={cover} w={big ? "w-16" : "w-11"} />
+        <Thumb f={cover} w={big ? "w-16" : "w-11"} wide={r.kind === "longform"} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2"><span className="font-mono text-[11px] font-bold text-gold">{r.code}</span>{r.length_s ? <span className="tabular flex items-center gap-0.5 text-[11px] text-parchment/45"><Clock size={10} />{fmtLen(r.length_s)}</span> : null}</div>
+          <div className="flex items-center gap-2"><span className="font-mono text-[11px] font-bold text-gold">{r.code}</span>{r.kind === "longform" && <span className="rounded-full bg-sky-500/15 px-1.5 text-[10px] font-bold text-sky-300">Full-length</span>}{r.length_s ? <span className="tabular flex items-center gap-0.5 text-[11px] text-parchment/45"><Clock size={10} />{fmtLen(r.length_s)}</span> : null}</div>
           <div className="mt-0.5 line-clamp-3 text-[13.5px] font-semibold leading-snug">{r.title}</div>
           {r.source_ref && <div className="mt-1 truncate text-[11px] text-parchment/40">{r.source_ref}</div>}
           {slot && <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-gold/10 px-2 py-0.5 text-[10.5px] font-bold text-gold"><CalendarClock size={11} />{IST(slot)}</div>}
@@ -123,7 +123,7 @@ function Card({ r, cover, slot, col }: { r: Reel; cover?: FileRow; slot?: string
     </Link>);
 }
 
-function Thumb({ f, w }: { f?: FileRow; w: string }) {
-  const u = useMediaUrl(f);
-  return u.data ? <img src={u.data} alt="" loading="lazy" className={clsx("aspect-[9/16] shrink-0 self-start rounded-lg object-cover", w)} /> : <div className={clsx("aspect-[9/16] shrink-0 self-start rounded-lg bg-white/5", w)} />;
+function Thumb({ f, w, wide }: { f?: FileRow; w: string; wide?: boolean }) {
+  const u = useMediaUrl(f), cls = clsx(wide ? "aspect-video w-24" : clsx("aspect-[9/16]", w), "shrink-0 self-start rounded-lg");
+  return u.data ? <img src={u.data} alt="" loading="lazy" className={clsx(cls, "object-cover")} /> : <div className={clsx(cls, "bg-white/5")} />;
 }
