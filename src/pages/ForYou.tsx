@@ -24,7 +24,7 @@ const useHealth = () => useQuery({ queryKey: ["health"], queryFn: () => studio<{
 const IST = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function useForYou() {
-  const reels = useReels(), pubs = usePublications(), acts = useOwnerActions(), health = useHealth(), ws = useWorkStatus();
+  const reels = useReels({ longform: true }), pubs = usePublications(), acts = useOwnerActions(), health = useHealth(), ws = useWorkStatus();
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
     const now = Date.now(), byId = new Map((reels.data ?? []).map((r) => [r.id, r]));
@@ -33,14 +33,15 @@ export function useForYou() {
       if (r.stage !== "review") continue;
       const next = (pubs.data ?? []).filter((p) => p.reel_id === r.id && p.state === "scheduled" && p.scheduled_for).map((p) => p.scheduled_for!).sort()[0];
       const h = next ? (new Date(next).getTime() - now) / 36e5 : null;
-      out.push({ id: `review-${r.code}`, pri: h !== null && h < 72 ? 1 : next ? 2 : 3, icon: Stamp, title: `Watch and approve ${r.code}: ${r.title}`,   // gone as soon as you press Approve on the reel
-        detail: next ? `Scheduled ${IST(next)}. It won't post until you approve it.` : "Not scheduled yet: approve it and Autopilot gives it a slot.", link: `/reels/${r.code}`, when: next });
+      const lf = r.kind === "longform";
+      out.push({ id: `review-${r.code}`, pri: h !== null && h < 72 ? 1 : next || lf ? 2 : 3, icon: Stamp, title: `Watch and approve ${r.code}${lf ? " (full-length video)" : ""}: ${r.title}`,   // gone as soon as you press Approve on the reel
+        detail: next ? `Scheduled ${IST(next)}. It won't post until you approve it.` : lf ? "Approve it and Autopilot puts it on YouTube on the next Sunday at 11:00 AM IST." : "Not scheduled yet: approve it and Autopilot gives it a slot.", link: `/reels/${r.code}`, when: next });
     }
     // 1b. approved but not on the calendar yet (nothing scheduled or posted anywhere)
     for (const r of reels.data ?? []) {
       if (r.stage !== "approved") continue;
       const mine = (pubs.data ?? []).filter((p) => p.reel_id === r.id && ["scheduled", "posting", "posted"].includes(p.state));
-      if (!mine.length) out.push({ id: `slot-${r.code}`, pri: 2, icon: CalendarPlus, title: `Give ${r.code} a posting slot: ${r.title}`, detail: "Approved and ready. Pick a day on the Calendar (or let Autopilot fill it).", link: "/timeline" });
+      if (!mine.length) out.push({ id: `slot-${r.code}`, pri: 2, icon: CalendarPlus, title: `Give ${r.code} a posting slot: ${r.title}`, detail: r.kind === "longform" ? "Approved. Autopilot schedules it for the next Sunday at 11:00 AM IST, or pick a time on its page." : "Approved and ready. Pick a day on the Calendar (or let Autopilot fill it).", link: r.kind === "longform" ? `/reels/${r.code}` : "/timeline" });
     }
     // 2. posts that failed after every retry
     for (const p of pubs.data ?? []) if (p.state === "failed") {
