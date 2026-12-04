@@ -6,6 +6,7 @@ import { AuthGate } from "./components/Auth";
 import Layout from "./components/Layout";
 import "./index.css";
 import Dashboard from "./pages/Dashboard";
+import Home from "./pages/Home";
 import Docs from "./pages/Docs";
 import Ideas from "./pages/Ideas";
 import Longform from "./pages/Longform";
@@ -24,6 +25,10 @@ import { About, Privacy, Terms } from "./pages/Legal";
 import { CHANNEL } from "./lib/channel";
 
 document.title = CHANNEL.app_title;   // the browser tab shows this channel's studio name (channel.json)
+// theme: channel.json → brand.app_theme.mode = "dark" | "light" | "auto" (auto follows the phone/computer setting)
+const MODE = ((CHANNEL as { brand?: { app_theme?: { mode?: string } } }).brand?.app_theme?.mode) ?? "auto";
+const applyTheme = () => document.documentElement.classList.toggle("dark", MODE === "dark" || (MODE === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches));
+applyTheme(); if (MODE === "auto") window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 
 const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 } } });
 
@@ -38,7 +43,8 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/terms" element={<Terms />} />
           <Route path="*" element={<AuthGate><Routes>
             <Route element={<Layout />}>
-              <Route index element={<Dashboard />} />
+              <Route index element={<Home />} />
+              <Route path="analytics" element={<Dashboard />} />
               <Route path="timeline" element={<Timeline />} />
               <Route path="stats" element={<Stats />} />
               <Route path="for-you" element={<ForYou />} />

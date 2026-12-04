@@ -22,7 +22,7 @@ const merge = (a, b) => Object.fromEntries(Object.keys({ ...a, ...b }).map((k) =
 
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
-  darkMode: "media",
+  darkMode: "class",   // main.tsx sets the class: channel.json → brand.app_theme.mode ("dark" | "light" | "auto")
   theme: {
     extend: {
       fontFamily: {

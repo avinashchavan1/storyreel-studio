@@ -14,7 +14,7 @@ export function Button({ variant = "default", size = "md", className, ...p }: Bu
         "inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-not-allowed disabled:opacity-45",
         size === "sm" ? "px-3 py-1.5 text-[13px] sm:px-2.5 sm:py-1" : "px-3.5 py-2.5 text-sm sm:py-2",
         variant === "primary" && "bg-night-800 text-parchment hover:bg-night-700 dark:bg-gold dark:text-night-950 dark:hover:bg-gold-soft",
-        variant === "default" && "border border-parchment-deep bg-white/70 text-ink hover:bg-white dark:border-night-700 dark:bg-night-800 dark:text-parchment dark:hover:bg-night-700",
+        variant === "default" && "border border-parchment-deep bg-white/70 text-ink hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-parchment dark:hover:bg-white/10",
         variant === "ghost" && "text-ink-soft hover:bg-black/5 dark:text-parchment/70 dark:hover:bg-white/5",
         variant === "danger" && "border border-vermilion/40 text-vermilion hover:bg-vermilion/10",
         className,
@@ -24,18 +24,18 @@ export function Button({ variant = "default", size = "md", className, ...p }: Bu
 }
 
 export const LinkButton = ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" className={clsx("inline-flex items-center gap-1.5 rounded-lg border border-parchment-deep bg-white/70 px-3 py-1.5 text-[13px] sm:px-2.5 sm:py-1 font-semibold hover:bg-white dark:border-night-700 dark:bg-night-800 dark:hover:bg-night-700", className)}>
+  <a href={href} target="_blank" rel="noopener noreferrer" className={clsx("inline-flex items-center gap-1.5 rounded-lg border border-parchment-deep bg-white/70 px-3 py-1.5 text-[13px] sm:px-2.5 sm:py-1 font-semibold hover:bg-white dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10", className)}>
     {children}
   </a>
 );
 
 export const Card = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <section className={clsx("rounded-2xl border border-parchment-deep bg-white/80 p-5 shadow-sm dark:border-night-700 dark:bg-night-900", className)}>{children}</section>
+  <section className={clsx("rounded-2xl border border-parchment-deep bg-white/80 p-4 shadow-sm sm:p-5 dark:border-white/5 dark:bg-white/[.025] dark:shadow-none", className)}>{children}</section>
 );
 
 export const SectionTitle = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-    <h2 className="font-display text-lg font-semibold tracking-wide">{children}</h2>
+    <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-ink dark:text-parchment/80">{children}</h2>
     {right}
   </div>
 );
@@ -105,7 +105,7 @@ export const ErrorNote = ({ error }: { error: unknown }) => (
 );
 
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <div className="rounded-2xl border border-dashed border-parchment-deep p-8 text-center text-sm text-ink-soft dark:border-night-700 dark:text-parchment/60">{children}</div>
+  <div className="rounded-2xl border border-dashed border-parchment-deep p-8 text-center text-sm text-ink-soft dark:border-white/10 dark:text-parchment/60">{children}</div>
 );
 
 export const Markdown = ({ md }: { md: string }) => (

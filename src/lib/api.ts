@@ -12,7 +12,7 @@ const REEL_LIST = "id,series_id,code,plan_no,title,kind,stage,source_ref,art_cos
 
 // the pipeline: every reel except dropped / merged ones
 export const useReels = () =>
-  useQuery({ queryKey: ["reels"], queryFn: async () => (await must<Reel[]>(supabase.from("reels").select(REEL_LIST).neq("stage", "dropped").order("plan_no", { ascending: true, nullsFirst: false }))).filter((r) => r.kind !== "longform") });   // long-form rows (if any) stay out of reel lists
+  useQuery({ queryKey: ["reels"], refetchInterval: 60e3, queryFn: async () => (await must<Reel[]>(supabase.from("reels").select(REEL_LIST).neq("stage", "dropped").order("plan_no", { ascending: true, nullsFirst: false }))).filter((r) => r.kind !== "longform") });   // long-form rows (if any) stay out of reel lists
 export const useDroppedReels = () =>
   useQuery({ queryKey: ["reels", "dropped"], queryFn: () => must<Reel[]>(supabase.from("reels").select(REEL_LIST).eq("stage", "dropped").order("plan_no", { ascending: true })) });
 
@@ -28,7 +28,7 @@ export const useFiles = (reelId?: string) =>
 export const useAllFiles = () => useQuery({ queryKey: ["files"], queryFn: () => must<FileRow[]>(supabase.from("files").select("*")) });
 
 export const usePublications = (reelId?: string) =>
-  useQuery({ queryKey: ["pubs", reelId ?? "all"], queryFn: () => must<Publication[]>(reelId ? supabase.from("publications").select("*").eq("reel_id", reelId) : supabase.from("publications").select("*")) });
+  useQuery({ queryKey: ["pubs", reelId ?? "all"], refetchInterval: 60e3, queryFn: () => must<Publication[]>(reelId ? supabase.from("publications").select("*").eq("reel_id", reelId) : supabase.from("publications").select("*")) });
 
 export const useCharacters = () => useQuery({ queryKey: ["characters"], queryFn: () => must<Character[]>(supabase.from("characters").select("*").order("tier").order("name")) });
 export const useLocations = () => useQuery({ queryKey: ["locations"], queryFn: () => must<Location[]>(supabase.from("locations").select("*").order("name")) });
