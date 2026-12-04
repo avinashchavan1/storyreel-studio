@@ -22,14 +22,14 @@ export default function Docs() {
         <h1 className="font-display text-2xl font-extrabold tracking-wide">Style & docs</h1>
         <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:overflow-visible lg:px-0">
         {(docs.data ?? []).map((d) => (
-          <Link key={d.id} to={`/docs/${d.slug}`} className={clsx("shrink-0 rounded-xl px-3 py-2 text-sm font-semibold", d.id === current?.id ? "bg-night-800 text-parchment dark:bg-gold dark:text-night-950" : "hover:bg-black/5 dark:hover:bg-white/5")}>{d.title}</Link>
+          <Link key={d.id} to={`/docs/${d.slug}`} className={clsx("shrink-0 rounded-xl px-3 py-2 text-sm font-semibold", d.id === current?.id ? "bg-gold text-night-950" : "text-parchment/65 hover:bg-white/5 hover:text-parchment")}>{d.title}</Link>
         ))}
         </div>
       </nav>
       {current && (
         <Card className="min-w-0 !px-4 sm:!px-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-parchment-deep pb-3 dark:border-night-700">
-            <span className="text-xs text-ink-soft dark:text-parchment/60">Last updated {fmtDate(current.updated_at)}</span>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-3">
+            <span className="text-xs text-parchment/55">Last updated {fmtDate(current.updated_at)}</span>
             {edit ? (
               <div className="flex gap-2">
                 <Button size="sm" variant="ghost" onClick={() => { setBody(current.body_md); setEdit(false); }}>Cancel</Button>
@@ -37,7 +37,7 @@ export default function Docs() {
               </div>
             ) : <Button size="sm" onClick={() => setEdit(true)}><Pencil size={14} /> Edit</Button>}
           </div>
-          {edit ? <textarea id="doc-body" value={body} onChange={(e) => setBody(e.target.value)} className="h-[70vh] w-full rounded-xl border border-parchment-deep bg-white/80 p-4 font-mono text-[13px] leading-relaxed dark:border-night-700 dark:bg-night-950" />
+          {edit ? <textarea id="doc-body" value={body} onChange={(e) => setBody(e.target.value)} className="h-[70vh] w-full rounded-xl border border-white/10 bg-night-950 p-4 font-mono text-[13px] leading-relaxed dark:border-night-700 dark:bg-night-950" />
                 : <Markdown md={current.body_md} />}
         </Card>
       )}

@@ -80,7 +80,7 @@ export default function ForYou() {
     const Icon = i.icon, inner = (
       <div className="min-w-0 flex-1">
         <div className="font-semibold">{i.title}</div>
-        {i.detail && <div className="mt-0.5 text-sm text-ink-soft dark:text-parchment/70">{i.detail}</div>}
+        {i.detail && <div className="mt-0.5 text-sm text-parchment/55">{i.detail}</div>}
         {i.action?.due && <div className="mt-0.5 text-xs font-semibold opacity-70">Due {new Date(i.action.due).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</div>}
       </div>);
     return (
@@ -95,14 +95,21 @@ export default function ForYou() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div>
         <h1 className="font-display text-3xl font-extrabold tracking-wide">For you</h1>
-        <p className="mt-1 text-sm text-ink-soft dark:text-parchment/60">Everything only you can do, most urgent first. It fills itself from the reels, posts and connections, plus what Claude asks you. Tap the circle to tick off Claude's asks.</p>
+        <p className="mt-1 text-sm text-parchment/55">Everything only you can do, most urgent first. It fills itself from the reels, posts and connections, plus what Claude asks you. Tap the circle to tick off Claude's asks.</p>
       </div>
       {error && <ErrorNote error={error} />}
-      <VoiceBudget />
+      <div className="grid grid-cols-3 gap-2">
+        {([1, 2, 3] as const).map((p) => { const n = items.filter((i) => i.pri === p).length; return (
+          <div key={p} className={`rounded-2xl p-3 ring-1 ${p === 1 && n ? "bg-vermilion/10 ring-vermilion/30" : p === 2 && n ? "bg-amber-500/[.07] ring-amber-400/25" : "bg-white/[.025] ring-white/5"}`}>
+            <div className="tabular font-display text-2xl font-extrabold">{n}</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-parchment/50">{PRI[p].label}</div>
+          </div>); })}
+      </div>
       {([1, 2, 3] as const).map((p) => { const list = items.filter((i) => i.pri === p); return list.length ? (
         <Card key={p}><SectionTitle>{p === 1 && <AlertTriangle size={18} className="mr-1 inline text-vermilion" />}{PRI[p].label} · {list.length}</SectionTitle><ul className="grid gap-2">{list.map((i) => <Row key={i.id} i={i} />)}</ul></Card>
       ) : null; })}
       {!items.length && <Empty>Nothing waiting on you. 🎉</Empty>}
+      <VoiceBudget />
       {done.length > 0 && (
         <Card>
           <button onClick={() => setShowDone((s) => !s)} className="flex items-center gap-1 font-semibold"><CheckCircle2 size={16} className="text-emerald-600" /> Done recently · {done.length} <ChevronDown size={14} className={showDone ? "rotate-180" : ""} /></button>

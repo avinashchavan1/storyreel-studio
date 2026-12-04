@@ -6,7 +6,6 @@ import { Button, Card, Empty, ErrorNote, SectionTitle, Spinner } from "../compon
 import { studio, useFollowers, usePublications, useReels, useStatsDaily, useStatsLog, type FollowerDay, type StatDay, type StatLog } from "../lib/api";
 import type { Publication, Reel } from "../lib/types";
 import { BestTimePanel } from "../components/BestTimePanel";
-import { VoiceBudget } from "../components/VoiceBudget";
 
 // Stats: what's working.
 // Refresh rhythm (kept small on purpose: Meta and YouTube rate-limit per account, and posting shares those limits):
@@ -29,7 +28,7 @@ const istHour = (d: Date) => (d.getUTCHours() + d.getUTCMinutes() / 60 + 5.5) % 
 // the hourly timer runs at :23 UTC (:53 IST) and skips the quiet hours 00:00–08:00 IST
 const nextTimer = (now = new Date()) => { const t = new Date(now); t.setUTCMinutes(23, 0, 0); if (t <= now) t.setUTCHours(t.getUTCHours() + 1); while (istHour(t) < 8) t.setUTCHours(t.getUTCHours() + 1); return t; };
 const useNow = (ms = 30e3) => { const [t, setT] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setT(Date.now()), ms); return () => clearInterval(i); }, [ms]); return t; };
-const RANGES = [{ key: "7", label: "Last 7 days", days: 7 }, { key: "30", label: "Last 30 days", days: 30 }, { key: "all", label: "All time", days: 1e5 }] as const;
+const RANGES = [{ key: "7", label: "7 days", days: 7 }, { key: "30", label: "30 days", days: 30 }, { key: "all", label: "All time", days: 1e5 }] as const;
 
 export default function Stats() {
   const reels = useReels(), pubs = usePublications(), daily = useStatsDaily(), fol = useFollowers(), log = useStatsLog();
@@ -63,23 +62,22 @@ export default function Stats() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-extrabold tracking-wide">Stats</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-ink-soft dark:text-parchment/60">
-            <Clock size={14} /> <span>Last updated <b className="text-ink dark:text-parchment">{last ? `${IST(last)} · ${ago(last, now)}` : "never"}</b></span>
+          <h1 className="font-display text-3xl font-extrabold tracking-wide">Reel stats</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-parchment/55">
+            <Clock size={14} /> <span>Last updated <b className="text-parchment">{last ? `${IST(last)} · ${ago(last, now)}` : "never"}</b></span>
             <span>· next automatic check {IST(nextTimer(new Date(now)).toISOString()).split(", ").pop()}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select id="stats-range" aria-label="Date range" value={range} onChange={(e) => setRange(e.target.value as typeof range)} className="rounded-xl border border-parchment-deep bg-white/80 px-3 py-1.5 text-sm font-semibold dark:border-night-700 dark:bg-night-950">
-            {RANGES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-          </select>
+          <div className="flex rounded-xl bg-white/5 p-0.5 ring-1 ring-white/10" role="group" aria-label="Date range">
+            {RANGES.map((r) => <button key={r.key} onClick={() => setRange(r.key as typeof range)} aria-pressed={range === r.key} className={`whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold ${range === r.key ? "bg-gold text-night-950" : "text-parchment/60 hover:text-parchment"}`}>{r.label}</button>)}
+          </div>
           <Button size="sm" onClick={csv} disabled={!postedAll.length}><Download size={14} /> CSV</Button>
           <Button size="sm" disabled={st.busy} onClick={refresh}><RefreshCw size={14} className={st.busy ? "animate-spin" : ""} /> {st.busy ? "Updating…" : "Refresh now"}</Button>
         </div>
       </div>
-      <VoiceBudget />
       {st.err && <p className="text-sm text-vermilion">{st.err}</p>}
-      {st.note && <p className="text-sm text-ink-soft dark:text-parchment/70">{st.note}</p>}
+      {st.note && <p className="text-sm text-parchment/55">{st.note}</p>}
 
       <WeeklyReport reels={reels.data ?? []} pubs={pubs.data ?? []} daily={daily.data ?? []} />
 
@@ -99,8 +97,8 @@ export default function Stats() {
           <HookVsViews posted={posted} byId={byId} />
         </>
       )}
-      <Card className="!p-4 text-xs text-ink-soft dark:text-parchment/60">
-        <b className="text-ink dark:text-parchment">How fresh are these numbers?</b> Each post is re-read every hour for its first 2 days, every 6 hours up to a week, then once a day, except 12 am to 8 am IST (quiet hours; Refresh now still works any time).
+      <Card className="!p-4 text-xs text-parchment/55">
+        <b className="text-parchment">How fresh are these numbers?</b> Each post is re-read every hour for its first 2 days, every 6 hours up to a week, then once a day, except 12 am to 8 am IST (quiet hours; Refresh now still works any time).
         That keeps us far below Instagram's, Facebook's and YouTube's rate limits, which your posting shares, so a busy stats check can never block a scheduled post.
         Views: YouTube views, Instagram plays (needs the <code>instagram_manage_insights</code> permission), Facebook Reels plays.
       </Card>
@@ -132,14 +130,14 @@ function WeeklyReport({ reels, pubs, daily }: { reels: Reel[]; pubs: Publication
         <div>
           <p className="mb-1.5 font-semibold">Coming up (next 7 days)</p>
           {upcoming.length ? <ul className="grid gap-1">{upcoming.map((p) => <li key={p.id} className="flex gap-2"><CalendarClock size={15} className="mt-0.5 shrink-0" /><Link className="font-mono text-gold-deep dark:text-gold" to={`/reels/${byId[p.reel_id]?.code}`}>{byId[p.reel_id]?.code}</Link> {p.platform} · {IST(p.scheduled_for!)}</li>)}</ul>
-            : <p className="text-ink-soft dark:text-parchment/60">Nothing scheduled. Use <Link className="underline" to="/timeline">Timeline → Auto-fill</Link> or a reel's Post everywhere.</p>}
+            : <p className="text-parchment/55">Nothing scheduled. Use <Link className="underline" to="/timeline">Timeline → Auto-fill</Link> or a reel's Post everywhere.</p>}
         </div>
         <div>
           <p className="mb-1.5 font-semibold">Needs you</p>
           <ul className="grid gap-1">
             {review.length > 0 && <li>{review.length} reel{review.length > 1 ? "s" : ""} waiting for your citation check: {review.slice(0, 8).map((r) => <Link key={r.id} className="mr-1.5 font-mono text-gold-deep dark:text-gold" to={`/reels/${r.code}`}>{r.code}</Link>)}</li>}
             {failed.map((p) => <li key={p.id} className="text-vermilion">{byId[p.reel_id]?.code} failed on {p.platform}{p.last_error ? `: ${p.last_error.slice(0, 120)}` : ""}</li>)}
-            {!review.length && !failed.length && <li className="text-ink-soft dark:text-parchment/60">Nothing. 🎉</li>}
+            {!review.length && !failed.length && <li className="text-parchment/55">Nothing. 🎉</li>}
           </ul>
         </div>
       </div>
@@ -147,10 +145,10 @@ function WeeklyReport({ reels, pubs, daily }: { reels: Reel[]; pubs: Publication
   );
 }
 const Hero = ({ label, value, sub }: { label: string; value: string; sub: string }) => (
-  <div className="rounded-2xl border border-parchment-deep p-4 dark:border-night-700">
-    <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft dark:text-parchment/60">{label}</p>
+  <div className="rounded-2xl border border-white/10 p-4">
+    <p className="text-xs font-semibold uppercase tracking-wider text-parchment/55">{label}</p>
     <p className="tabular mt-1 font-display text-3xl font-extrabold">{value}</p>
-    <p className="mt-1 truncate text-xs text-ink-soft dark:text-parchment/60" title={sub}>{sub}</p>
+    <p className="mt-1 truncate text-xs text-parchment/55" title={sub}>{sub}</p>
   </div>
 );
 
@@ -163,18 +161,18 @@ function PlatformTile({ label, pubs, fol, now }: { label: string; pubs: Publicat
   const last = pubs.map((p) => p.stats_at).filter(Boolean).sort().pop() ?? null;
   return (
     <Card className="!p-4">
-      <div className="flex items-baseline justify-between gap-2"><p className="font-bold">{label}</p><span className="text-[11px] text-ink-soft dark:text-parchment/60" title={last ? IST(last) : ""}>updated {ago(last, now)}</span></div>
+      <div className="flex items-baseline justify-between gap-2"><p className="font-bold">{label}</p><span className="text-[11px] text-parchment/55" title={last ? IST(last) : ""}>updated {ago(last, now)}</span></div>
       <p className="mt-1 text-sm"><span className="tabular font-display text-2xl font-extrabold">{nowF ?? "—"}</span> followers
-        {nowF !== null && weekAgo !== null && <span className="ml-2 text-xs text-ink-soft dark:text-parchment/60">{nowF - weekAgo >= 0 ? "+" : ""}{nowF - weekAgo} this week</span>}</p>
+        {nowF !== null && weekAgo !== null && <span className="ml-2 text-xs text-parchment/55">{nowF - weekAgo >= 0 ? "+" : ""}{nowF - weekAgo} this week</span>}</p>
       <Spark data={series} label={`${label} followers`} />
-      <p className="mt-2 text-xs text-ink-soft dark:text-parchment/60"><span className="tabular">{fmt(views)}</span> views · <span className="tabular">{fmt(eng)}</span> reactions{views > 0 ? ` (${pct(eng / views)} of views)` : ""} · {pubs.length} posts</p>
+      <p className="mt-2 text-xs text-parchment/55"><span className="tabular">{fmt(views)}</span> views · <span className="tabular">{fmt(eng)}</span> reactions{views > 0 ? ` (${pct(eng / views)} of views)` : ""} · {pubs.length} posts</p>
     </Card>
   );
 }
 
 function Spark({ data, label, height = 56 }: { data: { x: string; y: number }[]; label: string; height?: number }) {
   const [hi, setHi] = useState<number | null>(null);
-  if (data.length < 2) return <p className="mt-2 text-xs text-ink-soft dark:text-parchment/60" style={{ minHeight: height }}>The trend line appears after two readings.</p>;
+  if (data.length < 2) return <p className="mt-2 text-xs text-parchment/55" style={{ minHeight: height }}>The trend line appears after two readings.</p>;
   const W = 300, H = height, max = Math.max(1, ...data.map((d) => d.y)), min = Math.min(...data.map((d) => d.y));
   const X = (i: number) => 4 + (i * (W - 8)) / (data.length - 1), Y = (v: number) => H - 6 - ((v - min) / Math.max(1, max - min)) * (H - 12);
   const path = data.map((d, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(d.y).toFixed(1)}`).join("");
@@ -215,23 +213,23 @@ function ReelTable({ posted, byId, log, now }: { posted: Publication[]; byId: Re
   );
   return (
     <Card>
-      <SectionTitle right={<span className="text-xs text-ink-soft dark:text-parchment/60">Click a column to sort · click a row for its growth</span>}>Every reel</SectionTitle>
+      <SectionTitle right={<span className="text-xs text-parchment/55">Click a column to sort · click a row for its growth</span>}>Every reel</SectionTitle>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
-          <thead><tr className="text-left text-xs tracking-wider text-ink-soft dark:text-parchment/60">
+          <thead><tr className="text-left text-xs tracking-wider text-parchment/55">
             <th className="py-2 pr-3 uppercase">Reel</th>{PLATS.map((p) => <th key={p.key} className="pr-3 text-right uppercase">{p.label}</th>)}
             <H k="total">Total views</H><H k="v24">Views at 24 h</H><H k="rate">Reactions / views</H><H k="posted">Posted</H><th className="text-right uppercase">Updated</th>
           </tr></thead>
           <tbody>{sorted.map((x) => (
             <Fragment key={x.r.id}>
-              <tr onClick={() => setOpen(open === x.r.id ? null : x.r.id)} className="cursor-pointer border-t border-parchment-deep hover:bg-black/[.02] dark:border-night-700 dark:hover:bg-white/[.03]">
-                <td className="py-2 pr-3"><span className="flex items-center gap-1.5"><ChevronDown size={13} className={open === x.r.id ? "rotate-180" : ""} /><Link onClick={(e) => e.stopPropagation()} to={`/reels/${x.r.code}`} className="font-mono text-xs text-gold-deep dark:text-gold">{x.r.code}</Link> <span className="truncate">{x.r.title.slice(0, 38)}</span></span><span className="ml-5 block text-[11px] text-ink-soft dark:text-parchment/60">{category(x.r)}</span></td>
+              <tr onClick={() => setOpen(open === x.r.id ? null : x.r.id)} className="cursor-pointer border-t border-white/10 hover:bg-black/[.02] dark:hover:bg-white/[.03]">
+                <td className="py-2 pr-3"><span className="flex items-center gap-1.5"><ChevronDown size={13} className={open === x.r.id ? "rotate-180" : ""} /><Link onClick={(e) => e.stopPropagation()} to={`/reels/${x.r.code}`} className="font-mono text-xs text-gold-deep dark:text-gold">{x.r.code}</Link> <span className="truncate">{x.r.title.slice(0, 38)}</span></span><span className="ml-5 block text-[11px] text-parchment/55">{category(x.r)}</span></td>
                 {PLATS.map((pl) => { const s = x.p[pl.key]?.stats; return <td key={pl.key} className="tabular pr-3 text-right">{s ? <a onClick={(e) => e.stopPropagation()} href={x.p[pl.key].post_url ?? "#"} target="_blank" rel="noreferrer" title={`${n(s.likes)} likes · ${n(s.comments)} comments`} className="hover:underline">{fmt(n(s.views))}</a> : "—"}</td>; })}
                 <td className="tabular pr-3 text-right font-semibold">{fmt(x.total)}</td>
                 <td className="tabular pr-3 text-right">{x.v24 === null ? <span className="text-ink-soft" title="Available one day after posting">…</span> : fmt(x.v24)}</td>
                 <td className="tabular pr-3 text-right">{x.total ? pct(x.rate) : "—"}</td>
                 <td className="pr-3 text-right text-xs">{x.postedAt ? IST(x.postedAt).replace(" IST", "") : "—"}</td>
-                <td className="text-right text-xs text-ink-soft dark:text-parchment/60" title={x.upd ? IST(x.upd) : ""}>{ago(x.upd, now)}</td>
+                <td className="text-right text-xs text-parchment/55" title={x.upd ? IST(x.upd) : ""}>{ago(x.upd, now)}</td>
               </tr>
               {open === x.r.id && <tr><td colSpan={9} className="pb-4"><Growth reel={x.r} log={log} /></td></tr>}
             </Fragment>
@@ -261,7 +259,7 @@ function Bars({ title, note, rows }: { title: string; note?: string; rows: { k: 
   const max = Math.max(1, ...rows.map((r) => r.v));
   return (
     <Card>
-      <SectionTitle right={note && <span className="text-xs text-ink-soft dark:text-parchment/60">{note}</span>}>{title}</SectionTitle>
+      <SectionTitle right={note && <span className="text-xs text-parchment/55">{note}</span>}>{title}</SectionTitle>
       <div className="grid gap-2">
         {rows.map((r) => (
           <div key={r.k} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm" onMouseEnter={() => setHi(r.k)} onMouseLeave={() => setHi(null)}>
@@ -297,11 +295,11 @@ function HookVsViews({ posted, byId }: { posted: Publication[]; byId: Record<str
   const rows = Object.values(per).map((x) => ({ ...x, score: x.r.hook_score != null ? Number(x.r.hook_score) : null })).sort((a, b) => b.views - a.views);
   return (
     <Card>
-      <SectionTitle right={<span className="text-xs text-ink-soft dark:text-parchment/60">Hook score = text strength of the first line (Script tab)</span>}>Hooks vs real views</SectionTitle>
+      <SectionTitle right={<span className="text-xs text-parchment/55">Hook score = text strength of the first line (Script tab)</span>}>Hooks vs real views</SectionTitle>
       <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
-        <thead><tr className="text-left text-xs uppercase tracking-wider text-ink-soft dark:text-parchment/60"><th className="py-2 pr-3">Reel</th><th className="pr-3">Hook (narration)</th><th className="pr-3 text-right">Hook score</th><th className="text-right">Views</th></tr></thead>
+        <thead><tr className="text-left text-xs uppercase tracking-wider text-parchment/55"><th className="py-2 pr-3">Reel</th><th className="pr-3">Hook (narration)</th><th className="pr-3 text-right">Hook score</th><th className="text-right">Views</th></tr></thead>
         <tbody>{rows.map((x) => (
-          <tr key={x.r.id} className="border-t border-parchment-deep align-top dark:border-night-700">
+          <tr key={x.r.id} className="border-t border-white/10 align-top">
             <td className="py-2 pr-3"><Link to={`/reels/${x.r.code}`} className="font-mono text-xs text-gold-deep dark:text-gold">{x.r.code}</Link></td>
             <td className="pr-3">{x.r.hook_hi ?? "—"}</td><td className="tabular pr-3 text-right">{x.score ?? <span className="text-ink-soft" title="Scored hooks start with R010">—</span>}</td><td className="tabular text-right font-semibold">{fmt(x.views)}</td>
           </tr>))}</tbody>
