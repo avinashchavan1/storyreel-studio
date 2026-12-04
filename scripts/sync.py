@@ -97,7 +97,9 @@ if os.path.isdir(LFD):
     for code in sorted(os.listdir(LFD)):
         f = os.path.join(LFD, code, "longform.json")
         if not os.path.exists(f): continue
-        d = json.load(open(f, encoding="utf-8"))
-        lrows.append({"series_id": SID, "code": d.get("code", code), "title": d["title"], "subtitle": d.get("subtitle"), "stage": d.get("stage", "researching"),
+        d = json.load(open(f, encoding="utf-8")); st = d.get("stage", "researching")
+        cur = api("GET", f"reels?select=stage&series_id=eq.{SID}&code=eq.{d.get('code', code)}&kind=eq.longform") or [{}]   # the video's reels row is the truth once it exists
+        if cur[0].get("stage") in ORDER and (st not in ORDER or ORDER.index(cur[0]["stage"]) > ORDER.index(st)): st = cur[0]["stage"]   # never backwards
+        lrows.append({"series_id": SID, "code": d.get("code", code), "title": d["title"], "subtitle": d.get("subtitle"), "stage": st,
                       "plan": d, "updated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()})
     if lrows: upsert("longform_videos", lrows, "series_id,code"); print(f"longform: {len(lrows)} video(s)")
