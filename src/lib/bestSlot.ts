@@ -19,6 +19,11 @@ export function bestSlotFor(r: Reel, platforms: Main[], reels: Reel[], pubs: Pub
   if (r.kind === "longform") {
     const lfDays = pubs.filter((p) => p.reel_id !== r.id && live(p) && kind.get(p.reel_id) === "longform").map(dayOfPub).filter((d): d is number => d !== null);
     const shortDays = new Set(pubs.filter((p) => p.reel_id !== r.id && live(p) && kind.get(p.reel_id) !== "longform" && (p.platform === "youtube" || p.platform === "instagram")).map(dayOfPub));
+    const planned = r.post_on ? Math.floor(Date.parse(r.post_on + "T00:00:00Z") / 86400000) : null;   // its 1st/3rd-Sunday date (LONGFORM.md)
+    if (planned !== null && planned >= today && !shortDays.has(planned) && !lfDays.some((x) => Math.abs(x - planned) < 7)) {
+      const at = istDate(planned, 11), want = platforms.length ? platforms : (["youtube", "instagram", "facebook"] as Main[]);
+      if (at.getTime() > now.getTime() + 30 * 60e3) return { day: planned, times: Object.fromEntries(want.map((p) => [p, at])), why: `${dayName(planned)}: its planned long-form Sunday (1st/3rd Sunday, 11:00, the day to itself)`, longform: true };
+    }
     for (let d = today; d < today + 35; d++) {
       if (dowOf(d) !== 0) continue;
       const at = istDate(d, 11);
@@ -34,6 +39,9 @@ export function bestSlotFor(r: Reel, platforms: Main[], reels: Reel[], pubs: Pub
     if (p.reel_id === r.id || !live(p) || (p.platform !== "youtube" && p.platform !== "instagram" && kind.get(p.reel_id) !== "longform")) continue;
     const d = dayOfPub(p); if (d !== null && !taken.has(d)) taken.set(d, reels.find((x) => x.id === p.reel_id)?.code ?? "another reel");
   }
+  // a long-form video in production keeps its planned Sunday free
+  for (const x of reels) if (x.kind === "longform" && x.post_on && !["idea", "researching", "published", "dropped"].includes(x.stage) && !pubs.some((p) => p.reel_id === x.id && live(p))) {
+    const d = Math.floor(Date.parse(x.post_on + "T00:00:00Z") / 86400000); if (!taken.has(d)) taken.set(d, `${x.code} (long-form)`); }
   const want = platforms.length ? platforms : (["youtube", "instagram", "facebook"] as Main[]);
   const timesOn = (d: number) => { const t: Partial<Record<Main, Date>> = {}; for (const p of want) { const h = bestHour(p, d, obs, now, 7, 22.5); if (h === null) return null; t[p] = istDate(d, h); } return t; };
   // a part 2 goes the day after its part 1

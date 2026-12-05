@@ -8,7 +8,7 @@ async function must<T>(p: PromiseLike<{ data: unknown; error: { message: string 
   return data as T;
 }
 
-const REEL_LIST = "id,series_id,code,plan_no,title,kind,stage,source_ref,art_cost,plan_note,hook_hi,hook_en,length_s,reviewed,reviewed_at,updated_at,created_at,hashtags,captions,verify_note,notes,follows:script->>follows,category:script->>category,hook_score:script->hook_options->0->>score,requested_at,request_pos,request_note,requested_by";
+const REEL_LIST = "id,series_id,code,plan_no,title,kind,stage,source_ref,art_cost,plan_note,hook_hi,hook_en,length_s,reviewed,reviewed_at,updated_at,created_at,hashtags,captions,verify_note,notes,follows:script->>follows,post_on:script->>post_on,category:script->>category,hook_score:script->hook_options->0->>score,requested_at,request_pos,request_note,requested_by";
 
 // the pipeline: every reel except dropped / merged ones
 export const useReels = (opts?: { longform?: boolean }) =>
