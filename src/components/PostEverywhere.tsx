@@ -51,10 +51,12 @@ export function PostEverywhere({ r, pubs, files, auto }: { r: Reel; pubs: Public
       const body = { reel_id: r.id, platforms: chosen, options: { privacy } };
       const res = mode === "now"
         ? await studio<{ results: Record<string, { ok: boolean; error?: string }> }>("publish_all", body)
-        : await studio<{ results: Record<string, { ok: boolean; error?: string }>; at: string }>("schedule", { ...body, at: new Date(when).toISOString() });
+        : await studio<{ results: Record<string, { ok: boolean; error?: string }>; at: string; released?: string[] }>("schedule", { ...body, at: new Date(when).toISOString() });
+      const relList = ((res as { released?: string[] }).released ?? []);
+      const rel = relList.length ? ` Autopilot's ${[...new Set(relList.map((x) => x.split(" ")[0]))].join(", ")} moved off that day (it gets the next free day).` : "";
       const errs = Object.entries(res.results).filter(([, v]) => !v.ok).map(([k, v]) => `${k}: ${v.error}`);
       const okN = Object.values(res.results).filter((v) => v.ok).length;
-      setSt({ msg: okN ? (mode === "now" ? `Posting started on ${okN} platform${okN > 1 ? "s" : ""}.` : `Scheduled ${okN} post${okN > 1 ? "s" : ""} for ${fmtIST(new Date(when).toISOString())}.`) : undefined, errs });
+      setSt({ msg: okN ? (mode === "now" ? `Posting started on ${okN} platform${okN > 1 ? "s" : ""}.` : `Scheduled ${okN} post${okN > 1 ? "s" : ""} for ${fmtIST(new Date(when).toISOString())}.${rel}`) : undefined, errs });
     } catch (e) { setSt({ errs: [(e as Error).message] }); }
     qc.invalidateQueries({ queryKey: ["pubs"] }); qc.invalidateQueries({ queryKey: ["jobs", r.id] });
   };
