@@ -31,7 +31,7 @@ const useNow = (ms = 30e3) => { const [t, setT] = useState(Date.now()); useEffec
 const RANGES = [{ key: "7", label: "7 days", days: 7 }, { key: "30", label: "30 days", days: 30 }, { key: "all", label: "All time", days: 1e5 }] as const;
 
 export default function Stats() {
-  const reels = useReels(), pubs = usePublications(), daily = useStatsDaily(), fol = useFollowers(), log = useStatsLog();
+  const reels = useReels(), withLf = useReels({ longform: true }), pubs = usePublications(), daily = useStatsDaily(), fol = useFollowers(), log = useStatsLog();
   const qc = useQueryClient();
   const now = useNow();
   const [st, setSt] = useState<{ busy?: boolean; err?: string; note?: string }>({});
@@ -79,7 +79,7 @@ export default function Stats() {
       {st.err && <p className="text-sm text-vermilion">{st.err}</p>}
       {st.note && <p className="text-sm text-parchment/55">{st.note}</p>}
 
-      <WeeklyReport reels={reels.data ?? []} pubs={pubs.data ?? []} daily={daily.data ?? []} />
+      <WeeklyReport reels={withLf.data ?? reels.data ?? []} pubs={pubs.data ?? []} daily={daily.data ?? []} />
 
       <div className="grid gap-3 sm:grid-cols-3">
         {PLATS.map((p) => <PlatformTile key={p.key} label={p.label} now={now} pubs={posted.filter((x) => x.platform === p.key)} fol={(fol.data ?? []).filter((f) => f.platform === p.key)} />)}
@@ -129,7 +129,7 @@ function WeeklyReport({ reels, pubs, daily }: { reels: Reel[]; pubs: Publication
       <div className="mt-4 grid gap-4 text-sm lg:grid-cols-2">
         <div>
           <p className="mb-1.5 font-semibold">Coming up (next 7 days)</p>
-          {upcoming.length ? <ul className="grid gap-1">{upcoming.map((p) => <li key={p.id} className="flex gap-2"><CalendarClock size={15} className="mt-0.5 shrink-0" /><Link className="font-mono text-gold-deep dark:text-gold" to={`/reels/${byId[p.reel_id]?.code}`}>{byId[p.reel_id]?.code}</Link> {p.platform} · {IST(p.scheduled_for!)}</li>)}</ul>
+          {upcoming.length ? <ul className="grid gap-1">{upcoming.map((p) => <li key={p.id} className="flex gap-2"><CalendarClock size={15} className="mt-0.5 shrink-0" /><Link className="font-mono text-gold-deep dark:text-gold" to={`/reels/${byId[p.reel_id]?.code}`}>{byId[p.reel_id]?.code ?? "?"}</Link><span className="min-w-0"><span className="text-parchment/70">{byId[p.reel_id]?.kind === "longform" ? "Long-form · " : ""}{byId[p.reel_id]?.title}</span><br />{p.platform} · {IST(p.scheduled_for!)}</span></li>)}</ul>
             : <p className="text-parchment/55">Nothing scheduled. Use <Link className="underline" to="/timeline">Timeline → Auto-fill</Link> or a reel's Post everywhere.</p>}
         </div>
         <div>
