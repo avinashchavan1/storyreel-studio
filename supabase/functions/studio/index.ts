@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
         if (okN) {
           const okPl = Object.keys(results).filter((k) => results[k].ok);
           const { data: me } = await admin.from("reels").select("kind").eq("id", body.reel_id).maybeSingle();
-          if (me?.kind !== "longform") {
+          {   // a long-form video clears its day too (owner, Dec 5 2026: no short on a long-form day)
             const ist = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10), dayKey = ist(at);
             const from = new Date(Date.parse(dayKey + "T00:00:00Z") - 5.5 * 3600e3), to = new Date(from.getTime() + 864e5);
             const { data: others } = await admin.from("publications").select("id,reel_id,platform,scheduled_for,reels!inner(code,kind)")
@@ -248,7 +248,7 @@ Deno.serve(async (req) => {
             const live = new Set((liveElsewhere ?? []).map((x) => x.reel_id));
             for (const o of (others ?? []) as unknown as { id: string; reel_id: string; platform: string; reels: { code: string; kind: string } }[]) {
               if (o.reels.kind === "longform" || live.has(o.reel_id)) continue;
-              await admin.from("publications").update({ state: "todo", scheduled_for: null, scheduled_by: null, notes: `released ${dayKey}: owner scheduled another reel that day` }).eq("id", o.id);
+              await admin.from("publications").update({ state: "todo", scheduled_for: null, scheduled_by: null, notes: `released ${dayKey}: owner scheduled ${me?.kind === "longform" ? "a long-form video" : "another reel"} that day` }).eq("id", o.id);
               released.push(`${o.reels.code} ${o.platform}`);
             }
           }
