@@ -42,6 +42,7 @@ let PREV_BUF = null;
 function renderFrame(n, q) {
   const t = n / FPS; let i = TL.shots.findIndex(s => t < s.start + s.dur - 1e-6); if (i < 0) i = TL.shots.length - 1;
   // LOOK transitions: the first TRANS_D s of a shot blend in from the previous shot's last frame
+  if (window.OVERLAY) return overlayFrame(i, t);   // UI layer only, transparent (composited over outside footage, e.g. AI video clips)
   const tr = LK && i > 0 ? lookCutType(TL, i) : null, u0 = t - TL.shots[i].start, inTr = tr && tr !== 'cut' && u0 < TRANS_D;
   if (inTr) { if (!PREV_BUF) PREV_BUF = mk(FW, FH); const pv = TL.shots[i - 1], tp = pv.start + pv.dur - 1 / FPS; const S0 = paintShot(i - 1, tp); finishArt(PREV_BUF.getContext('2d'), n, i - 1, tp, S0); }
   const S = paintShot(i, t), { sh, u, post } = S;
@@ -60,6 +61,17 @@ function renderFrame(n, q) {
     if (typeof FX_UI === 'function') FX_UI(fctx, sh, u, t, i, TL);   // series overlay on top: progress bar, beat sparkles, ...
   }
   return fin.toDataURL('image/jpeg', q || 0.92);
+}
+// OVERLAY mode (render.js overlay): the shot still runs (it sets post.ui: hook card, verse band, CTA button) but its art is thrown away;
+// only post.ui + subtitle + logo + FX_UI go on a clear canvas, returned as PNG with alpha
+function overlayFrame(i, t) {
+  const { sh, u, post } = paintShot(i, t);
+  fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalAlpha = 1; fctx.globalCompositeOperation = 'source-over'; fctx.filter = 'none'; fctx.clearRect(0, 0, FW, FH);
+  if (post.ui) post.ui(fctx);
+  subtitle(fctx, sh, u);
+  if (!post.noLogo) logo(fctx, 0.95);
+  if (typeof FX_UI === 'function') FX_UI(fctx, sh, u, t, i, TL);
+  return fin.toDataURL('image/png');
 }
 // SHORT40 (owner, Dec 3 2026): a visual change every 2-3 s on the art only (cards and captions stay put): every 2.4 s a quick
 // push-in to the next zoom step (1.00 / 1.07 / 1.14) with a small sideways drift, eased over the first 0.5 s of the beat
