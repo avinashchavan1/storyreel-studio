@@ -1,4 +1,4 @@
-// REEL=<reel dir> node render.js stills 10,200,4.5s,...   |   REEL=<reel dir> node render.js clean 51s,72.5s  (art-only PNGs for thumbnails)   |   REEL=<reel dir> node render.js range <start> <end> <out.mp4>
+// REEL=<reel dir> node render.js stills 10,200,4.5s,...   |   REEL=<reel dir> node render.js clean 51s,72.5s  (art-only PNGs for thumbnails)   |   REEL=<reel dir> node render.js range <start> <end> <out.mp4>   |   REEL=<reel dir> node render.js overlay <start> <end> <out.mov> (UI only, alpha)
 // env PLATFORM=instagram|youtube picks the call to action on the end card (series.json → cta).
 // Serves one virtual folder /x/ that layers: reel/src  >  series/art  >  engine/art (shared library)  >  engine/js   (first match wins),
 // plus /x/series.js generated from series.json, and /fonts/ (series/fonts > engine/fonts).
@@ -28,6 +28,12 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applica
     for (const tok of process.argv[3].split(',')) { const n = tok.includes('s') ? await pg.evaluate(s => Math.round(parseFloat(s) * FPS), tok.replace('s', '')) : +tok;
       await pg.evaluate(n => renderFrame(n, 1), n); const png = await pg.evaluate(() => document.getElementById('final').toDataURL('image/png'));
       const f = path.join(REEL, 'frames', `clean_${String(n).padStart(4, '0')}.png`); fs.writeFileSync(f, Buffer.from(png.split(',')[1], 'base64')); console.log('clean', f); }
+  } else if (mode === 'overlay') {   // UI layer only (hook card, captions, verse band, logo, CTA) on a transparent canvas -> PNG-in-MOV with alpha
+    const a = +process.argv[3], b = +process.argv[4], out = process.argv[5];
+    await pg.evaluate(() => { window.OVERLAY = true; });
+    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', '24', '-c:v', 'png', '-i', '-', '-c:v', 'png', '-pix_fmt', 'rgba', '-r', '24', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+    for (let n = a; n < b; n++) { const buf = Buffer.from((await pg.evaluate(n => renderFrame(n), n)).split(',')[1], 'base64'); if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); if ((n - a) % 96 === 0) console.log(out, n, '/', b); }
+    ff.stdin.end(); await new Promise(r => ff.on('close', r));
   } else if (mode === 'stills') {
     for (const tok of process.argv[3].split(',')) { const n = tok.includes('s') ? await pg.evaluate(s => Math.round(parseFloat(s) * FPS), tok.replace('s', '')) : +tok; const t0 = Date.now(); fs.writeFileSync(path.join(REEL, 'frames', `f${String(n).padStart(4, '0')}.jpg`), await grab(n, 0.9)); console.log('frame', n, Date.now() - t0, 'ms'); }
   } else {
