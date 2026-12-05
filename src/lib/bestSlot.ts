@@ -2,7 +2,7 @@
 // Day: the next 14 days, skipping days that already have a reel on YouTube/Instagram; the day that fits the reel best wins
 // (weekday deity, festival: lib/occasions.ts fit), a part 2 goes the day after its part 1; equal days → the earliest.
 // Time: each platform its own best hour that day (lib/bestTime.ts: research + audience + the channel's own results).
-// Long-form: YouTube only, the next Sunday 11:00 IST with no other long-form that week (same rule as the autopilot).
+// Long-form (owner, Dec 5 2026): every platform, the next Sunday 11:00 IST with no short and no other long-form that week; no short on a long-form day.
 import { bestHour, dayName, istDate, istParts, POST_DAYS, type Main, type ObsSet } from "./bestTime";
 import { dowOf, fit } from "./occasions";
 import type { Publication, Reel } from "./types";
@@ -17,19 +17,21 @@ export function bestSlotFor(r: Reel, platforms: Main[], reels: Reel[], pubs: Pub
   const kind = new Map(reels.map((x) => [x.id, x.kind]));
   const today = istParts(now).day;
   if (r.kind === "longform") {
-    const lfDays = pubs.filter((p) => p.reel_id !== r.id && p.platform === "youtube" && live(p) && kind.get(p.reel_id) === "longform").map(dayOfPub).filter((d): d is number => d !== null);
+    const lfDays = pubs.filter((p) => p.reel_id !== r.id && live(p) && kind.get(p.reel_id) === "longform").map(dayOfPub).filter((d): d is number => d !== null);
+    const shortDays = new Set(pubs.filter((p) => p.reel_id !== r.id && live(p) && kind.get(p.reel_id) !== "longform" && (p.platform === "youtube" || p.platform === "instagram")).map(dayOfPub));
     for (let d = today; d < today + 35; d++) {
       if (dowOf(d) !== 0) continue;
       const at = istDate(d, 11);
-      if (at.getTime() < now.getTime() + 30 * 60e3 || lfDays.some((x) => Math.abs(x - d) < 7)) continue;
-      return { day: d, times: { youtube: at }, why: `${dayName(d)}: Sunday 11:00 is the long-form slot (one a week), YouTube only`, longform: true };
+      if (at.getTime() < now.getTime() + 30 * 60e3 || lfDays.some((x) => Math.abs(x - d) < 7) || shortDays.has(d)) continue;
+      const want = platforms.length ? platforms : (["youtube", "instagram", "facebook"] as Main[]);
+      return { day: d, times: Object.fromEntries(want.map((p) => [p, at])), why: `${dayName(d)}: Sunday 11:00 is the long-form slot (one a week, the day to itself: no short that day)`, longform: true };
     }
     return null;
   }
-  // days that already have a reel (YouTube/Instagram; long-form and Facebook catch-up posts don't take the reel's slot)
+  // days that already have a reel on YouTube/Instagram, or a long-form video (its day has no short); Facebook catch-up posts don't count
   const taken = new Map<number, string>();
   for (const p of pubs) {
-    if (p.reel_id === r.id || !live(p) || (p.platform !== "youtube" && p.platform !== "instagram") || kind.get(p.reel_id) === "longform") continue;
+    if (p.reel_id === r.id || !live(p) || (p.platform !== "youtube" && p.platform !== "instagram" && kind.get(p.reel_id) !== "longform")) continue;
     const d = dayOfPub(p); if (d !== null && !taken.has(d)) taken.set(d, reels.find((x) => x.id === p.reel_id)?.code ?? "another reel");
   }
   const want = platforms.length ? platforms : (["youtube", "instagram", "facebook"] as Main[]);

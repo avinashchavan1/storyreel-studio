@@ -46,12 +46,11 @@ export function PostEverywhere({ r, pubs, files, auto }: { r: Reel; pubs: Public
   const [st, setSt] = useState<{ busy?: boolean; msg?: string; errs?: string[] }>({});
   const chosen = PL.filter((p) => pick[p.key] && open(p.key) && ready(p.key)).map((p) => p.key);
   const scheduled = pubs.filter((p) => p.state === "scheduled" && p.scheduled_for);
-  const slot = useMemo(() => allPubs.data && allReels.data ? bestSlotFor(r, chosen.length ? chosen : (r.kind === "longform" ? ["youtube"] : ["youtube", "instagram", "facebook"]), allReels.data, allPubs.data, obs) : null,
+  const slot = useMemo(() => allPubs.data && allReels.data ? bestSlotFor(r, chosen.length ? chosen : ["youtube", "instagram", "facebook"], allReels.data, allPubs.data, obs) : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allPubs.data, allReels.data, obs, r.id, chosen.join()]);
   const useBest = () => {
     if (!slot) return;
-    if (slot.longform) setPick((cur) => ({ ...cur, instagram: false, facebook: false, youtube: true }));
     const w: Partial<Record<Key, string>> = {};
     for (const [k, d] of Object.entries(slot.times) as [Key, Date][]) w[k] = toLocalInput(d);
     setWhens(w); setWhy(slot.why);

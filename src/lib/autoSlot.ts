@@ -1,6 +1,6 @@
 // Approve → scheduled (owner, Dec 5 2026: "as soon as I approve the video, give it a best slot automatically").
 // Uses the same per-reel best slot as "Use best slot" (lib/bestSlot.ts): free day, topic fit, each platform its own best hour;
-// long-form = YouTube only, next free Sunday 11:00. A reel that is already scheduled or posted somewhere is left alone.
+// long-form = every platform, next free Sunday 11:00 (no short that day). A reel that is already scheduled or posted somewhere is left alone.
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { studio, useFollowers, usePublications, useReels } from "./api";
@@ -18,7 +18,7 @@ export function useAutoSlot() {
   return useCallback(async (r: Reel): Promise<AutoSlotResult> => {
     const all = pubs.data ?? [], mine = all.filter((p) => p.reel_id === r.id && ["scheduled", "posting", "posted"].includes(p.state));
     if (mine.length) return { ok: true, text: "Already scheduled or posted: left as it is.", scheduled: [] };
-    const platforms: Main[] = r.kind === "longform" ? ["youtube"] : ["youtube", "instagram", "facebook"];
+    const platforms: Main[] = ["youtube", "instagram", "facebook"];
     const slot = bestSlotFor(r, platforms, reels.data ?? [], all, obs);
     if (!slot) return { ok: false, text: "No free slot in the next 14 days: pick a time on Publish.", scheduled: [] };
     const groups = new Map<number, Main[]>();

@@ -238,8 +238,23 @@ export async function runAutopilot() {
     const day = new Date(Date.UTC(todayIst.getUTCFullYear(), todayIst.getUTCMonth(), todayIst.getUTCDate() + i));
     if (!postDays.includes(day.getUTCDay())) continue;
     const key = day.toISOString().slice(0, 10), prev = new Date(day.getTime() - 864e5).toISOString().slice(0, 10);
+    // ---- long-form (owner, Dec 5 2026: "long form for all platforms ... skip the reel that day"): an approved full-length video goes to
+    //      EVERY autopilot platform on Sunday at 11:00 IST, at most one a week, and that day gets no short; a Sunday that already has a
+    //      short is left alone (autopilot never moves posts) and the video waits for the next free Sunday ----
+    const lfDay = (k: string) => P_.some((x) => live(x) && isLf(x.reel_id) && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === k);
+    if (platforms.length && day.getUTCDay() === 0 && !lfDay(key) && !platforms.some((p) => busy(p, key))) {
+      const lf = (reels ?? []).filter((r) => r.kind === "longform" && r.reviewed && r.stage !== "published" && platforms.every((p) => !when(r, p)) && (!r.post_on || r.post_on === key));   // a planned date (post_on) is kept
+      const weekHasLf = P_.some((x) => live(x) && isLf(x.reel_id) && Math.abs(Date.parse(istKey((x.scheduled_for ?? x.posted_at) as string)) - Date.parse(key)) < 7 * 864e5);
+      const at = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 11) - IST * 3600e3);
+      if (lf[0] && !weekHasLf && at.getTime() > Date.now() + 30 * 60e3) {
+        for (const p of platforms) {
+          const { error } = await admin.from("publications").upsert({ reel_id: lf[0].id, platform: p, state: "scheduled", scheduled_for: at.toISOString(), schedule_options: { privacy: "public" }, scheduled_by: "autopilot", last_error: null }, { onConflict: "reel_id,platform" });
+          if (!error) { made.push(`${lf[0].code} ${p} (long-form) ${key} 05:30Z`); P_.push({ reel_id: lf[0].id, platform: p, state: "scheduled", scheduled_for: at.toISOString(), posted_at: null }); }
+        }
+      }
+    }
     // ---- main platforms: one reel, all of them ----
-    if (mains.length && !mains.some((p) => busy(p, key))) {
+    if (mains.length && !lfDay(key) && !mains.some((p) => busy(p, key))) {   // a long-form day has no short
       let pick: typeof all[number] | undefined;
       const fixed = keptFor(key);
       // rule 3: the follower of yesterday's reel, if it is checked
@@ -257,7 +272,7 @@ export async function runAutopilot() {
         for (const r of cands) { const h = heldFor(r, key); if (h && r !== pick && !notes.some((n) => n.includes(r.code))) notes.push(`${r.code} held for ${h.name} (${h.date})`); }
         // a parent whose follower is checked but whose next day is taken would break the pair: skip it today
         const nextKey = new Date(day.getTime() + 864e5).toISOString().slice(0, 10);
-        while (pick && all.some((f) => f.follows === pick!.code && untouched(f)) && (mains.some((p) => busy(p, nextKey)) || fixedDates.has(nextKey))) {
+        while (pick && all.some((f) => f.follows === pick!.code && untouched(f)) && (mains.some((p) => busy(p, nextKey)) || lfDay(nextKey) || fixedDates.has(nextKey))) {
           const cur: typeof all[number] = pick; pick = order.find((r) => r.reviewed && untouched(r) && !r.post_on && !r.follows && r.stage !== "published" && order.indexOf(r) > order.indexOf(cur));
         }
       }
@@ -270,18 +285,6 @@ export async function runAutopilot() {
             if (!error) { made.push(`${pick.code} ${p} ${key} ${at.toISOString().slice(11, 16)}Z`); P_.push({ reel_id: pick.id, platform: p, state: "scheduled", scheduled_for: at.toISOString(), posted_at: null }); }
           }
         }
-      }
-    }
-    // ---- long-form (owner, Nov 27 2026): an approved full-length video goes to YouTube on Sunday at 11:00 IST (the channel's best
-    //      YouTube slot in the model), at most one a week, never on top of another long-form video; it doesn't take the reel's evening slot ----
-    if (platforms.includes("youtube") && day.getUTCDay() === 0) {
-      const lf = (reels ?? []).filter((r) => r.kind === "longform" && r.reviewed && r.stage !== "published" && !when(r, "youtube") && (!r.post_on || r.post_on === key));   // a planned date (post_on, e.g. the 1st/3rd Sunday) is kept
-      const weekHasLf = P_.some((x) => x.platform === "youtube" && live(x) && (reels ?? []).some((r) => r.kind === "longform" && r.id === x.reel_id) &&
-        Math.abs(Date.parse(istKey((x.scheduled_for ?? x.posted_at) as string)) - Date.parse(key)) < 7 * 864e5);
-      const at = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 11) - IST * 3600e3);
-      if (lf[0] && !weekHasLf && at.getTime() > Date.now() + 30 * 60e3) {
-        const { error } = await admin.from("publications").upsert({ reel_id: lf[0].id, platform: "youtube", state: "scheduled", scheduled_for: at.toISOString(), schedule_options: { privacy: "public" }, scheduled_by: "autopilot", last_error: null }, { onConflict: "reel_id,platform" });
-        if (!error) { made.push(`${lf[0].code} youtube (long-form) ${key} 05:30Z`); P_.push({ reel_id: lf[0].id, platform: "youtube", state: "scheduled", scheduled_for: at.toISOString(), posted_at: null }); }
       }
     }
     // ---- Facebook: (a) the day's reel, same evening as YouTube/Instagram; (b) the backlog of reels already live elsewhere,
@@ -298,7 +301,7 @@ export async function runAutopilot() {
       if (tr && tr.reviewed && !when(tr, "facebook")) { const at = await bestHourOn("facebook", day); if (at) await schedFb(tr, at); }
       // (b) backlog: oldest first, reels already POSTED on YouTube or Instagram, at most 1 extra a day (owner: one is enough)
       for (const hh of [11]) {
-        if (fbOn(key).length >= 2) break;
+        if (fbOn(key).length >= 2 || lfDay(key)) break;   // the long-form video has Facebook at 11:00 that day
         const at = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hh) - IST * 3600e3);
         if (at.getTime() < Date.now() + 30 * 60e3) continue;
         if (fbOn(key).some((x) => Math.abs(new Date(x.scheduled_for as string).getTime() - at.getTime()) < 60 * 60e3)) continue;
