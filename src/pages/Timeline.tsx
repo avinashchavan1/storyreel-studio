@@ -18,7 +18,7 @@ const PRODUCTION = ["researching", "scripted", "voiced", "rendered"];
 const MAIN = ["youtube", "instagram"] as const;
 
 export default function Timeline() {
-  const reels = useReels();
+  const reels = useReels({ longform: true });   // long-form too: its scheduled posts show on the calendar (planning below stays reels-only)
   const series = useSeries();
   const pubs = usePublications();
   const files = useAllFiles();
@@ -34,7 +34,8 @@ export default function Timeline() {
 
   if (reels.isLoading || pubs.isLoading) return <Spinner label="Loading the timeline…" />;
   if (reels.error) return <ErrorNote error={reels.error} />;
-  const all = [...(reels.data ?? [])].sort((a, b) => (a.plan_no ?? 9999) - (b.plan_no ?? 9999));
+  const everything = reels.data ?? [];
+  const all = [...everything.filter((r) => r.kind !== "longform")].sort((a, b) => (a.plan_no ?? 9999) - (b.plan_no ?? 9999));
   const posted = (r: Reel) => (byReel[r.id] ?? []).filter((p) => p.state === "posted" && p.posted_at);
   const firstPost = (r: Reel) => posted(r).map((p) => new Date(p.posted_at!)).sort((a, b) => +a - +b)[0];
 
@@ -70,7 +71,9 @@ export default function Timeline() {
         <p className="mt-1 text-sm text-ink-soft dark:text-parchment/60">Two weeks at a glance, then what to post next with the best times. India time, one reel a day.</p>
       </div>
 
-      <WeekStrip todayN={todayN} reels={all} pubs={pubs.data ?? []} covers={covers} plan={plan.map((x) => ({ day: x.day, reel: x.reel }))} />
+      <Scheduled reels={everything} pubs={pubs.data ?? []} />
+
+      <WeekStrip todayN={todayN} reels={everything} pubs={pubs.data ?? []} covers={covers} plan={plan.map((x) => ({ day: x.day, reel: x.reel }))} />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Live" n={live.length} tone="emerald" />
@@ -294,7 +297,8 @@ function WeekStrip({ todayN, reels, pubs, covers, plan }: { todayN: number; reel
       const kind = p.state === "posted" ? "posted" : "scheduled"; const cur = m.get(r.id);
       if (!cur || (cur.kind === "scheduled" && kind === "posted")) m.set(r.id, { reel: r, kind });
     }
-    for (const s of plan) if (s.day === d && !m.has(s.reel.id)) m.set(s.reel.id, { reel: s.reel, kind: "suggested" });
+    const taken = [...m.values()].some((x) => x.reel.kind !== "longform");   // a day with a scheduled/posted reel shows no extra suggestion
+    for (const s of plan) if (s.day === d && !taken && !m.has(s.reel.id)) m.set(s.reel.id, { reel: s.reel, kind: "suggested" });
     return [...m.values()];
   };
   return (
@@ -324,6 +328,51 @@ function DayCover({ reel, kind, f }: { reel: Reel; kind: "posted" | "scheduled" 
   return (
     <Link to={`/reels/${reel.code}`} title={`${reel.code} ${reel.title} · ${kind}`} className={clsx("relative block overflow-hidden rounded-md ring-2", kind === "posted" ? "ring-emerald-400/70" : kind === "scheduled" ? "ring-gold" : "opacity-70 ring-0 border border-dashed border-parchment/40")}>
       {u.data ? <img src={u.data} alt="" loading="lazy" className="aspect-[9/16] w-full object-cover" /> : <div className="grid aspect-[9/16] w-full place-items-center bg-white/5 font-mono text-[10px] text-gold">{reel.code}</div>}
+      {reel.kind === "longform" && <span className="absolute inset-x-0 top-0 bg-violet-600/90 py-0.5 text-center text-[8px] font-extrabold uppercase tracking-wider text-white">Long</span>}
       <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center font-mono text-[9px] font-bold text-white">{reel.code}</span>
     </Link>);
+}
+
+// What is scheduled, in order (owner, Dec 5 2026: "confusing to see what's coming next and when"): one row per reel per day,
+// each platform with its time, who set it (you / autopilot), long-form marked, and a warning when two reels share a day.
+const PL_LABEL: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook" };
+function Scheduled({ reels, pubs }: { reels: Reel[]; pubs: Publication[] }) {
+  const byId = new Map(reels.map((r) => [r.id, r]));
+  const rows = new Map<string, { day: number; reel: Reel; posts: Publication[] }>();
+  for (const p of pubs) {
+    if (!(p.state === "scheduled" || p.state === "posting") || !p.scheduled_for) continue;
+    const r = byId.get(p.reel_id); if (!r) continue;
+    const day = istParts(new Date(p.scheduled_for)).day, k = `${day}:${r.id}`;
+    if (!rows.has(k)) rows.set(k, { day, reel: r, posts: [] });
+    rows.get(k)!.posts.push(p);
+  }
+  const list = [...rows.values()].map((x) => ({ ...x, posts: x.posts.sort((a, b) => a.scheduled_for!.localeCompare(b.scheduled_for!)) }))
+    .sort((a, b) => a.posts[0].scheduled_for!.localeCompare(b.posts[0].scheduled_for!));
+  const reelsOn = (d: number) => list.filter((x) => x.day === d && x.reel.kind !== "longform" && x.posts.some((p) => p.platform !== "facebook" || !(p.scheduled_by ?? "").includes("catch-up")));
+  const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+  const who = (p: Publication) => !p.scheduled_by ? "" : p.scheduled_by === "autopilot" ? "autopilot" : p.scheduled_by.includes("catch-up") ? "Facebook catch-up" : "you";
+  let lastDay = -1;
+  return (
+    <div className="rounded-2xl border border-parchment-deep bg-white/70 p-3 dark:border-night-700 dark:bg-night-900">
+      <div className="mb-2 flex items-baseline justify-between gap-2"><h2 className="font-bold">Scheduled</h2><span className="text-xs text-ink-soft dark:text-parchment/60">{list.length ? "In order, India time. The server posts these even with the app closed." : "Nothing scheduled yet."}</span></div>
+      <ul className="grid gap-1 text-sm">
+        {list.map((x) => {
+          const head = x.day !== lastDay; lastDay = x.day;
+          const clash = reelsOn(x.day).length > 1 && x.reel.kind !== "longform";
+          return (
+            <li key={`${x.day}:${x.reel.id}`} className={clsx(head && "mt-1.5 border-t border-parchment-deep pt-1.5 first:mt-0 first:border-0 first:pt-0 dark:border-white/10")}>
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className="w-24 shrink-0 text-xs font-bold uppercase tracking-wider text-gold-deep dark:text-gold">{head ? dayLabel(new Date(x.posts[0].scheduled_for!)) : ""}</span>
+                <Link to={`/reels/${x.reel.code}`} className="font-mono font-bold text-gold-deep hover:underline dark:text-gold">{x.reel.code}</Link>
+                {x.reel.kind === "longform" && <span className="rounded bg-violet-600/90 px-1.5 text-[10px] font-extrabold uppercase tracking-wider text-white">Long-form</span>}
+                <span className="min-w-0 flex-1 truncate">{x.reel.title}</span>
+              </div>
+              <div className="ml-[6.5rem] flex flex-wrap gap-1.5 text-xs text-ink-soft dark:text-parchment/70">
+                {x.posts.map((p) => <span key={p.id} className="rounded-full border border-parchment-deep px-2 py-0.5 dark:border-white/15">{PL_LABEL[p.platform] ?? p.platform} {time(p.scheduled_for!)}{p.state === "posting" ? " · posting" : ""}{who(p) ? ` · ${who(p)}` : ""}</span>)}
+                {clash && <span className="rounded-full bg-vermilion/15 px-2 py-0.5 font-semibold text-vermilion">2 reels this day</span>}
+              </div>
+            </li>);
+        })}
+      </ul>
+    </div>);
 }

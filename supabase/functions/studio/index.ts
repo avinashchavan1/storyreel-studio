@@ -231,8 +231,30 @@ Deno.serve(async (req) => {
           } catch (e) { results[pl] = { ok: false, error: e instanceof Error ? e.message : String(e) }; }
         }
         const okN = Object.values(results).filter((r) => r.ok).length;
-        if (okN) await admin.from("activity").insert({ actor: email, reel_id: body.reel_id, action: `scheduled for ${at.toISOString()}`, detail: { platforms: Object.keys(results).filter((k) => results[k].ok) } });
-        return json({ ok: okN === Object.keys(results).length, results, at: at.toISOString() });
+        // one reel a day (owner, Dec 5 2026): the owner's pick wins. Autopilot's reel on that IST day, same platforms, goes back to the
+        // ready list (state todo); autopilot puts it on the next free day at its next run. Long-form and the Facebook catch-up of reels
+        // already live elsewhere don't take the reel's slot, so they stay.
+        const released: string[] = [];
+        if (okN) {
+          const okPl = Object.keys(results).filter((k) => results[k].ok);
+          const { data: me } = await admin.from("reels").select("kind").eq("id", body.reel_id).maybeSingle();
+          if (me?.kind !== "longform") {
+            const ist = (d: Date) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10), dayKey = ist(at);
+            const from = new Date(Date.parse(dayKey + "T00:00:00Z") - 5.5 * 3600e3), to = new Date(from.getTime() + 864e5);
+            const { data: others } = await admin.from("publications").select("id,reel_id,platform,scheduled_for,reels!inner(code,kind)")
+              .eq("state", "scheduled").eq("scheduled_by", "autopilot").neq("reel_id", body.reel_id).in("platform", okPl)
+              .gte("scheduled_for", from.toISOString()).lt("scheduled_for", to.toISOString());
+            const { data: liveElsewhere } = await admin.from("publications").select("reel_id").eq("state", "posted").in("platform", ["youtube", "instagram"]);
+            const live = new Set((liveElsewhere ?? []).map((x) => x.reel_id));
+            for (const o of (others ?? []) as unknown as { id: string; reel_id: string; platform: string; reels: { code: string; kind: string } }[]) {
+              if (o.reels.kind === "longform" || live.has(o.reel_id)) continue;
+              await admin.from("publications").update({ state: "todo", scheduled_for: null, scheduled_by: null, notes: `released ${dayKey}: owner scheduled another reel that day` }).eq("id", o.id);
+              released.push(`${o.reels.code} ${o.platform}`);
+            }
+          }
+          await admin.from("activity").insert({ actor: email, reel_id: body.reel_id, action: `scheduled for ${at.toISOString()}`, detail: { platforms: okPl, released } });
+        }
+        return json({ ok: okN === Object.keys(results).length, results, at: at.toISOString(), released });
       }
       case "unschedule": {
         const pls = (body.platforms ?? [...PLATFORMS]) as string[];

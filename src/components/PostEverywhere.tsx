@@ -1,10 +1,11 @@
 import clsx from "clsx";
 import { CalendarClock, Send, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "./ui";
 import { studio, useFollowers, usePublications, useReels } from "../lib/api";
 import { bestHour, istDate, istParts, observations, POST_DAYS, type Main, type ObsSet } from "../lib/bestTime";
+import { bestSlotFor } from "../lib/bestSlot";
 import type { FileRow, Publication, Reel } from "../lib/types";
 
 // One panel for all platforms: tick where it goes, then post now or pick a time.
@@ -31,30 +32,54 @@ export const fmtIST = (iso: string) => new Date(iso).toLocaleString("en-IN", { t
 
 export function PostEverywhere({ r, pubs, files, auto }: { r: Reel; pubs: Publication[]; files: FileRow[]; auto: Record<string, boolean> }) {
   const qc = useQueryClient();
-  const allPubs = usePublications(), allReels = useReels(), fol = useFollowers();
+  const allPubs = usePublications(), allReels = useReels({ longform: true }), fol = useFollowers();
   const obs = useMemo(() => observations(allPubs.data ?? [], allReels.data ?? [], fol.data ?? []), [allPubs.data, allReels.data, fol.data]);
   const state = (k: Key) => pubs.find((p) => p.platform === k)?.state ?? "todo";
   const open = (k: Key) => !["posted", "posting", "scheduled"].includes(state(k));
   const ready = (k: Key) => auto[k] && files.some((f) => f.kind === PL.find((p) => p.key === k)!.master);
   const [pick, setPick] = useState<Record<Key, boolean>>(() => Object.fromEntries(PL.map((p) => [p.key, true])) as Record<Key, boolean>);
   const [mode, setMode] = useState<"now" | "later">("later");
-  const [when, setWhen] = useState(() => toLocalInput(nextBestSlot(new Date(), obs)));
+  // each platform its own time (owner, Dec 5 2026); "Use best slot" fills them from bestSlotFor (this reel, free days, topic fit)
+  const [whens, setWhens] = useState<Partial<Record<Key, string>>>({});
+  const [why, setWhy] = useState<string>("");
   const [privacy, setPrivacy] = useState("public");
   const [st, setSt] = useState<{ busy?: boolean; msg?: string; errs?: string[] }>({});
   const chosen = PL.filter((p) => pick[p.key] && open(p.key) && ready(p.key)).map((p) => p.key);
   const scheduled = pubs.filter((p) => p.state === "scheduled" && p.scheduled_for);
-  const best = useMemo(() => nextBestSlot(new Date(), obs), [obs]);
+  const slot = useMemo(() => allPubs.data && allReels.data ? bestSlotFor(r, chosen.length ? chosen : (r.kind === "longform" ? ["youtube"] : ["youtube", "instagram", "facebook"]), allReels.data, allPubs.data, obs) : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allPubs.data, allReels.data, obs, r.id, chosen.join()]);
+  const useBest = () => {
+    if (!slot) return;
+    if (slot.longform) setPick((cur) => ({ ...cur, instagram: false, facebook: false, youtube: true }));
+    const w: Partial<Record<Key, string>> = {};
+    for (const [k, d] of Object.entries(slot.times) as [Key, Date][]) w[k] = toLocalInput(d);
+    setWhens(w); setWhy(slot.why);
+  };
+  const [filled, setFilled] = useState(false);
+  useEffect(() => { if (slot && !filled) { useBest(); setFilled(true); } }, [slot, filled]);   // first time: start from the best slot
+  const fallback = Object.values(whens).find(Boolean) ?? toLocalInput(nextBestSlot(new Date(), obs));
+  const whenOf = (k: Key) => whens[k] ?? fallback;
 
   const go = async () => {
     setSt({ busy: true });
     try {
       const body = { reel_id: r.id, platforms: chosen, options: { privacy } };
-      const res = mode === "now"
-        ? await studio<{ results: Record<string, { ok: boolean; error?: string }> }>("publish_all", body)
-        : await studio<{ results: Record<string, { ok: boolean; error?: string }>; at: string }>("schedule", { ...body, at: new Date(when).toISOString() });
+      let res: { results: Record<string, { ok: boolean; error?: string }>; released?: string[] };
+      if (mode === "now") res = await studio<{ results: Record<string, { ok: boolean; error?: string }> }>("publish_all", body);
+      else {   // one call per distinct time
+        const groups = new Map<string, Key[]>(); for (const k of chosen) { const w = whenOf(k); groups.set(w, [...(groups.get(w) ?? []), k]); }
+        res = { results: {}, released: [] };
+        for (const [w, pls] of groups) {
+          const x = await studio<{ results: Record<string, { ok: boolean; error?: string }>; released?: string[] }>("schedule", { ...body, platforms: pls, at: new Date(w).toISOString() });
+          Object.assign(res.results, x.results); res.released!.push(...(x.released ?? []));
+        }
+      }
+      const relList = ((res as { released?: string[] }).released ?? []);
+      const rel = relList.length ? ` Autopilot's ${[...new Set(relList.map((x) => x.split(" ")[0]))].join(", ")} moved off that day (it gets the next free day).` : "";
       const errs = Object.entries(res.results).filter(([, v]) => !v.ok).map(([k, v]) => `${k}: ${v.error}`);
       const okN = Object.values(res.results).filter((v) => v.ok).length;
-      setSt({ msg: okN ? (mode === "now" ? `Posting started on ${okN} platform${okN > 1 ? "s" : ""}.` : `Scheduled ${okN} post${okN > 1 ? "s" : ""} for ${fmtIST(new Date(when).toISOString())}.`) : undefined, errs });
+      setSt({ msg: okN ? (mode === "now" ? `Posting started on ${okN} platform${okN > 1 ? "s" : ""}.` : `Scheduled ${okN} post${okN > 1 ? "s" : ""}: ${chosen.map((k) => `${PL.find((p) => p.key === k)!.label} ${fmtIST(new Date(whenOf(k)).toISOString())}`).join(", ")}.${rel}`) : undefined, errs });
     } catch (e) { setSt({ errs: [(e as Error).message] }); }
     qc.invalidateQueries({ queryKey: ["pubs"] }); qc.invalidateQueries({ queryKey: ["jobs", r.id] });
   };
@@ -64,7 +89,7 @@ export function PostEverywhere({ r, pubs, files, auto }: { r: Reel; pubs: Public
     <div className="grid gap-3 rounded-2xl border border-gold-deep/50 bg-gold-soft/40 p-4 dark:border-gold/30 dark:bg-gold/5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 font-bold"><Send size={17} /> Post everywhere</h3>
-        <span className="text-xs text-ink-soft dark:text-parchment/60">Next best slot: {fmtIST(best.toISOString())}</span>
+        <span className="text-xs text-ink-soft dark:text-parchment/60">{slot ? `Best slot for ${r.code}: ${fmtIST(Object.values(slot.times)[0]!.toISOString())}` : "Working out the best slot…"}</span>
       </div>
 
       {scheduled.length > 0 && (
@@ -94,12 +119,7 @@ export function PostEverywhere({ r, pubs, files, auto }: { r: Reel; pubs: Public
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-1.5"><input type="radio" name="when" checked={mode === "later"} onChange={() => setMode("later")} className="accent-gold-deep" /> At a time</label>
         <label className="flex items-center gap-1.5"><input type="radio" name="when" checked={mode === "now"} onChange={() => setMode("now")} className="accent-gold-deep" /> Now</label>
-        {mode === "later" && (
-          <span className="flex flex-wrap items-center gap-2">
-            <input id="post-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="rounded-lg border border-parchment-deep bg-white/80 px-2 py-1 text-sm dark:border-night-700 dark:bg-night-950" />
-            <button onClick={() => setWhen(toLocalInput(best))} className="text-xs font-semibold text-gold-deep underline dark:text-gold">Use best slot</button>
-          </span>
-        )}
+        {mode === "later" && <button onClick={useBest} disabled={!slot} className="text-xs font-semibold text-gold-deep underline disabled:opacity-50 dark:text-gold">Use best slot</button>}
         {pick.youtube && open("youtube") && (
           <label className="flex items-center gap-1.5 text-xs font-semibold">YouTube
             <select id="pe-privacy" value={privacy} onChange={(e) => setPrivacy(e.target.value)} className="rounded-md border border-parchment-deep bg-white/80 px-2 py-1 text-xs dark:border-night-700 dark:bg-night-950">
@@ -107,6 +127,16 @@ export function PostEverywhere({ r, pubs, files, auto }: { r: Reel; pubs: Public
             </select></label>
         )}
       </div>
+
+      {mode === "later" && chosen.length > 0 && (
+        <div className="grid gap-1.5 text-sm">
+          {chosen.map((k) => (
+            <label key={k} className="flex flex-wrap items-center gap-2"><span className="w-28 font-semibold">{PL.find((p) => p.key === k)!.label}</span>
+              <input id={`post-when-${k}`} type="datetime-local" value={whenOf(k)} onChange={(e) => { setWhens({ ...whens, [k]: e.target.value }); setWhy(""); }} className="rounded-lg border border-parchment-deep bg-white/80 px-2 py-1 text-sm dark:border-night-700 dark:bg-night-950" />
+            </label>))}
+          {why && <p className="text-xs text-ink-soft dark:text-parchment/70">Why: {why}</p>}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="primary" disabled={!r.reviewed || !chosen.length || st.busy} onClick={go} title={!r.reviewed ? "Tick the citation check first" : ""}>
