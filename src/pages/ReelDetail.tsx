@@ -10,6 +10,7 @@ import { fmtIST, PostEverywhere } from "../components/PostEverywhere";
 import { FactCheck, HookOptions, StoryKit, useClaimProgress } from "../components/ReelExtras";
 import { KIND_LABEL, PLATFORMS, STAGES, type FileRow, type Publication, type Reel, type Stage } from "../lib/types";
 import { CHANNEL, IG, W } from "../lib/channel";
+import { useAutoSlot, type AutoSlotResult } from "../lib/autoSlot";
 
 const TABS = ["Publish", "Script", "Citations", "Files", "Notes"] as const;
 type Tab = (typeof TABS)[number];
@@ -143,7 +144,8 @@ function Cover({ cover, wide }: { cover?: FileRow; wide?: boolean }) {
 function PublishTab({ r, files }: { r: Reel; files: FileRow[] }) {
   const pubs = usePublications(r.id);
   const cp = useClaimProgress(r);
-  const update = useUpdateReel();
+  const update = useUpdateReel(), place = useAutoSlot();
+  const [placed, setPlaced] = useState<AutoSlotResult | null>(null);
   const jobs = useJobs(r.id);
   const conn = useConnections();
   const masters = { instagram: files.find((f) => f.kind === "master_instagram"), youtube: files.find((f) => f.kind === "master_youtube") };
@@ -160,7 +162,9 @@ function PublishTab({ r, files }: { r: Reel; files: FileRow[] }) {
           onChange={(e) => { const on = e.target.checked, now = new Date().toISOString();
             // one tick = every claim checked (the per-claim ticks on the Citations tab are optional)
             const checks = on ? Object.fromEntries(cp.list.map((c) => [c.claim, cp.checks[c.claim] ?? now])) : cp.checks;
-            update.mutate({ reel: r, patch: { reviewed: on, reviewed_at: on ? now : null, claim_checks: checks, stage: on && r.stage === "review" ? "approved" : r.stage }, action: on ? "citations reviewed" : "review cleared" }); }} />
+            const approving = on && r.stage === "review";
+            update.mutate({ reel: r, patch: { reviewed: on, reviewed_at: on ? now : null, claim_checks: checks, stage: approving ? "approved" : r.stage }, action: on ? "citations reviewed" : "review cleared" },
+              { onSuccess: () => { if (approving) void place({ ...r, reviewed: true, stage: "approved" }).then(setPlaced); } }); }} />
         <span className="text-sm">
           <b className="flex items-center gap-1.5"><ShieldCheck size={16} /> I checked the citations against {W.text}</b>
           {r.reviewed ? <span className="text-emerald-800 dark:text-emerald-300">Reviewed {fmtDate(r.reviewed_at)}. Posting is unlocked.</span> : <span>Read the claims and their sources on the Citations tab ({cp.total} claim{cp.total === 1 ? "" : "s"}), then tick this once. It marks them all checked and unlocks posting.</span>}
@@ -169,6 +173,7 @@ function PublishTab({ r, files }: { r: Reel; files: FileRow[] }) {
       {!canAuto.youtube && !canAuto.instagram && !conn.isLoading && (
         <div className="rounded-2xl border border-white/10 p-3 text-sm">Want one-tap posting? Finish <Link to="/settings#connections" className="font-semibold text-gold-deep underline dark:text-gold">Settings → Connections</Link> once; then <b>Post now</b> appears here.</div>
       )}
+      {placed && <SlotNote res={placed} r={r} onUndo={() => setPlaced(null)} />}
       <PostEverywhere r={r} pubs={pubs.data ?? []} files={files} auto={canAuto} />
       {(pubs.data ?? []).some((p) => p.state === "posted") && <StoryKit r={r} cover={files.find((f) => f.kind === "thumbnail")} />}
       <div className="grid gap-4 xl:grid-cols-3">
@@ -356,23 +361,37 @@ function NotesTab({ r }: { r: Reel }) {
 // on Publish (every claim is marked checked). After approving, it offers the next reel waiting for you.
 function ApproveBar({ r, hasVideo }: { r: Reel; hasVideo: boolean }) {
   const qc = useQueryClient();
-  const update = useUpdateReel(), cp = useClaimProgress(r), reels = useReels(), nav = useNavigate();
+  const update = useUpdateReel(), cp = useClaimProgress(r), reels = useReels(), nav = useNavigate(), place = useAutoSlot();
+  const [placed, setPlaced] = useState<AutoSlotResult | null>(null);
   const queue = (reels.data ?? []).filter((x) => x.stage === "review" && x.id !== r.id);
   const next = queue[0];
   if (r.stage === "approved" && r.reviewed) return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-500/10 p-3 ring-1 ring-emerald-400/30">
-      <CheckCircle2 size={18} className="text-emerald-300" /><span className="text-sm font-semibold text-emerald-200">Approved{r.reviewed_at ? ` ${fmtDate(r.reviewed_at)}` : ""}.{r.kind === "longform" ? " Autopilot posts it to YouTube on the next free Sunday, 11:00 AM IST." : " It posts at its slot."}</span>
+      <CheckCircle2 size={18} className="text-emerald-300" /><span className="text-sm font-semibold text-emerald-200">Approved{r.reviewed_at ? ` ${fmtDate(r.reviewed_at)}` : ""}.{placed ? "" : " Its slot is on the Publish tab."}</span>
+      {placed && <div className="w-full"><SlotNote res={placed} r={r} onUndo={() => setPlaced(null)} /></div>}
       {next && <Link to={`/reels/${next.code}`} className="ml-auto flex items-center gap-1 rounded-xl bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/15">Next to watch: {next.code} <ArrowRight size={14} /></Link>}
     </div>);
   if (r.stage !== "review") return null;
   const approve = () => { const now = new Date().toISOString();
     update.mutate({ reel: r, patch: { reviewed: true, reviewed_at: now, claim_checks: Object.fromEntries(cp.list.map((c) => [c.claim, cp.checks[c.claim] ?? now])), stage: "approved" }, action: "citations reviewed" },
-      { onSuccess: () => { void studio("autopilot_run").catch(() => null).finally(() => qc.invalidateQueries({ queryKey: ["pubs"] })); } }); };   // give it a slot right away, not at the next daily run
+      { onSuccess: () => { void place({ ...r, reviewed: true, stage: "approved" }).then(setPlaced).finally(() => qc.invalidateQueries({ queryKey: ["pubs"] })); } }); };   // its own best slot right away (lib/autoSlot.ts)
   return (
     <div className="sticky top-[104px] z-10 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-500/10 p-3 ring-1 ring-amber-400/40 backdrop-blur lg:top-3">
       <Stamp size={18} className="shrink-0 text-amber-300" />
       <div className="min-w-0 flex-1 text-sm"><div className="font-semibold text-amber-100">Watch it, then approve</div><div className="text-xs text-parchment/55">{hasVideo ? "Approving marks every citation checked and lets it post at its slot." : "No preview yet."}{queue.length ? ` ${queue.length} more waiting after this.` : ""}</div></div>
       <Button variant="primary" disabled={update.isPending || !hasVideo} onClick={approve} className="!bg-gold !text-night-950"><CheckCircle2 size={16} /> {update.isPending ? "Approving…" : "Approve"}</Button>
       {next && <button onClick={() => nav(`/reels/${next.code}`)} className="text-xs font-semibold text-parchment/60 hover:text-parchment">Skip →</button>}
+    </div>);
+}
+
+// what Approve scheduled, why, and an Undo (cancels those scheduled posts)
+function SlotNote({ res, r, onUndo }: { res: AutoSlotResult; r: Reel; onUndo: () => void }) {
+  const qc = useQueryClient(); const [busy, setBusy] = useState(false);
+  const undo = async () => { setBusy(true); await studio("unschedule", { reel_id: r.id, platforms: res.scheduled }).catch(() => null); qc.invalidateQueries({ queryKey: ["pubs"] }); setBusy(false); onUndo(); };
+  return (
+    <div className={clsx("grid gap-1 rounded-xl p-3 text-sm", res.ok ? "bg-sky-500/10 text-sky-100 ring-1 ring-sky-400/30" : "bg-amber-500/10 text-amber-100 ring-1 ring-amber-400/30")}>
+      <div className="flex flex-wrap items-center gap-2"><b>{res.text}</b>
+        {res.scheduled.length > 0 && <button disabled={busy} onClick={undo} className="ml-auto text-xs font-semibold underline">{busy ? "Undoing…" : "Undo"}</button>}</div>
+      {res.why && <div className="text-xs opacity-80">Why: {res.why}</div>}
     </div>);
 }
