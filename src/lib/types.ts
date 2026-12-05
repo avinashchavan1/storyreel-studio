@@ -28,6 +28,7 @@ export interface Reel {
   source_ref: string | null; art_cost: string | null; plan_note: string | null; hook_hi: string | null; hook_en: string | null;
   length_s: number | null; script: Script | null; captions: Record<string, string>; hashtags: string[]; verify_note: string | null;
   reviewed: boolean; reviewed_at: string | null; notes: string | null; created_at: string; updated_at: string;
+  post_on?: string | null;   // script.json "post_on": a planned date (YYYY-MM-DD), e.g. a long-form video's 1st/3rd Sunday
   follows?: string | null;   // script.json "follows": post the day after this reel
   category?: string | null; hook_score?: string | number | null; claim_checks?: Record<string, string>; hook_choice?: Record<string, unknown> | null;
   requested_at?: string | null; request_pos?: number | null; request_note?: string | null; requested_by?: string | null;

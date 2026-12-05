@@ -233,6 +233,8 @@ export async function runAutopilot() {
   const made: string[] = [], notes: string[] = [];
   const todayIst = new Date(Date.now() + IST * 3600e3);
   const fixedDates = new Set(all.filter((r) => r.post_on && untouched(r)).map((r) => r.post_on as string));
+  // a long-form video in production keeps its planned Sunday (script.json post_on) free of shorts (owner, Dec 5 2026: 1st/3rd Sundays)
+  const lfReserved = new Set((reels ?? []).filter((r) => r.kind === "longform" && r.post_on && !["idea", "researching", "published", "dropped"].includes(r.stage) && platforms.every((p) => !when(r, p))).map((r) => r.post_on as string));
   const keptFor = (key: string) => all.find((r) => r.post_on === key && untouched(r));
   for (let i = 0; i < (ap.days_ahead ?? 7); i++) {
     const day = new Date(Date.UTC(todayIst.getUTCFullYear(), todayIst.getUTCMonth(), todayIst.getUTCDate() + i));
@@ -254,7 +256,7 @@ export async function runAutopilot() {
       }
     }
     // ---- main platforms: one reel, all of them ----
-    if (mains.length && !lfDay(key) && !mains.some((p) => busy(p, key))) {   // a long-form day has no short
+    if (mains.length && !lfDay(key) && !lfReserved.has(key) && !mains.some((p) => busy(p, key))) {   // a long-form day has no short
       let pick: typeof all[number] | undefined;
       const fixed = keptFor(key);
       // rule 3: the follower of yesterday's reel, if it is checked
@@ -272,7 +274,7 @@ export async function runAutopilot() {
         for (const r of cands) { const h = heldFor(r, key); if (h && r !== pick && !notes.some((n) => n.includes(r.code))) notes.push(`${r.code} held for ${h.name} (${h.date})`); }
         // a parent whose follower is checked but whose next day is taken would break the pair: skip it today
         const nextKey = new Date(day.getTime() + 864e5).toISOString().slice(0, 10);
-        while (pick && all.some((f) => f.follows === pick!.code && untouched(f)) && (mains.some((p) => busy(p, nextKey)) || lfDay(nextKey) || fixedDates.has(nextKey))) {
+        while (pick && all.some((f) => f.follows === pick!.code && untouched(f)) && (mains.some((p) => busy(p, nextKey)) || lfDay(nextKey) || lfReserved.has(nextKey) || fixedDates.has(nextKey))) {
           const cur: typeof all[number] = pick; pick = order.find((r) => r.reviewed && untouched(r) && !r.post_on && !r.follows && r.stage !== "published" && order.indexOf(r) > order.indexOf(cur));
         }
       }
@@ -301,7 +303,7 @@ export async function runAutopilot() {
       if (tr && tr.reviewed && !when(tr, "facebook")) { const at = await bestHourOn("facebook", day); if (at) await schedFb(tr, at); }
       // (b) backlog: oldest first, reels already POSTED on YouTube or Instagram, at most 1 extra a day (owner: one is enough)
       for (const hh of [11]) {
-        if (fbOn(key).length >= 2 || lfDay(key)) break;   // the long-form video has Facebook at 11:00 that day
+        if (fbOn(key).length >= 2 || lfDay(key) || lfReserved.has(key)) break;   // the long-form video has Facebook at 11:00 that day
         const at = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hh) - IST * 3600e3);
         if (at.getTime() < Date.now() + 30 * 60e3) continue;
         if (fbOn(key).some((x) => Math.abs(new Date(x.scheduled_for as string).getTime() - at.getTime()) < 60 * 60e3)) continue;
