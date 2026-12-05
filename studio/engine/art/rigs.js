@@ -28,6 +28,24 @@ function P(o) { return Object.assign({}, POSE0, o || {}); }
 function lerpPose(a, b, t) {
   const o = {}; for (const k in a) { const va = a[k], vb = b[k] === undefined ? va : b[k]; o[k] = Array.isArray(va) ? va.map((v, i) => lerp(v, vb[i], t)) : typeof va === 'number' ? lerp(va, vb, t) : (t > 0.5 ? vb : va); } return o;
 }
+// acting library (animation lab, Dec 5 2026): pose presets to tween between with act(); hands are relative to the neck, as in POSE0
+const ACT = {
+  stand: {}, bow: { lean: 0.28, head: 0.18, aN: [0.1, 0.2], aF: [0.12, 0.2], handN: 'namaste', handF: 'namaste', eye: 0.5 },
+  namaste: { aN: [0.1, 0.12], aF: [0.11, 0.12], handN: 'namaste', handF: 'namaste', smile: 0.3 },
+  bless: { aN: [0.16, -0.06], handN: 'palm', smile: 0.45, eye: 0.85, head: -0.04 },
+  point: { aN: [0.36, -0.02], handN: 'point', head: -0.03, brow: 0.3 },
+  kneel: { sit: 0.8, lN: [0.9, 1.6], lF: [0.3, 1.2], lean: 0.08, aN: [0.1, 0.12], aF: [0.11, 0.12], handN: 'namaste', handF: 'namaste' },
+  weep: { lean: 0.12, head: 0.22, aN: [0.05, -0.03], aF: [0.07, -0.02], handN: 'palm', handF: 'palm', eye: 0.35, brow: 0.8, tear: 1, smile: -0.4 },
+  embrace: { lean: 0.1, aN: [0.24, 0.08], aF: [0.26, 0.06], handN: 'palm', handF: 'palm', smile: 0.5, eye: 0.7 },
+  strike: { lean: 0.22, aN: [0.36, -0.2], handN: 'fist', aF: [-0.08, 0.2], brow: 0.8, mouth: 0.4, smile: -0.3, lN: [0.35, 0.1], lF: [-0.3, 0.05] },
+  turn: { head: 0.25, gaze: [0.7, 0], lean: -0.03 },
+};
+// act([[t0,'stand'],[1.2,'bow'],[2.6,'stand']], u, extra): eased pose-to-pose acting over a shot (u = time in the shot)
+function act(keys, u, extra) {
+  const K = keys.map(([tk, name, o]) => [tk, P(Object.assign({}, ACT[name] || {}, o || {}, extra || {}))]);
+  if (u <= K[0][0]) return K[0][1]; for (let j = 1; j < K.length; j++) if (u < K[j][0]) return lerpPose(K[j - 1][1], K[j][1], sm((u - K[j - 1][0]) / (K[j][0] - K[j - 1][0])));
+  return K[K.length - 1][1];
+}
 function walkPose(ph, A = 0.42, base) {
   const s = Math.sin(ph), c = Math.cos(ph);
   return Object.assign(P(base), { lN: [A * s, 0.08 + 0.6 * Math.max(0, c)], lF: [-A * s, 0.08 + 0.6 * Math.max(0, -c)], aN: [-0.06 - 0.11 * s, 0.34], aF: [0.055 + 0.11 * s, 0.345], pleat: -s * 0.03 });
@@ -192,6 +210,7 @@ function drawFigure(ctx, ch, pose, pl, light = {}) {
   // ground shadow (drawn straight on ctx)
   if (light.shadow !== 0) { ctx.save(); ctx.translate(pl.x, pl.y + S * 0.004); ctx.scale(1, 0.22); glow(ctx, 0, 0, S * 0.24, '#03040f', light.shadow || 0.55); ctx.restore(); }
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.setTransform(T); x.transform(S * f, 0, 0, S, pl.x, pl.y); x.lineJoin = 'round';
+  if (typeof lifePose === 'function') pose = lifePose(ch, pose);   // LOOK lab: idle breathing, sway, gaze drift, blinks (looks.js)
   const info = figureBody(x, ch, pose);
   x.setTransform(1, 0, 0, 1, 0, 0);
   if (light.tint) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = rgba(light.tint, light.tintA === undefined ? 0.25 : light.tintA); x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
@@ -201,6 +220,7 @@ function drawFigure(ctx, ch, pose, pl, light = {}) {
     b.globalCompositeOperation = 'source-in'; b.fillStyle = light.rim; b.fillRect(0, 0, W, H); b.globalCompositeOperation = 'source-over';
     x.globalAlpha = light.rimA === undefined ? 0.8 : light.rimA; x.drawImage(B, 0, 0); x.globalAlpha = 1;
   }
+  if (typeof LK !== 'undefined' && LK && LK.fig.outline && light.outline !== 0 && (light.alpha === undefined || light.alpha > 0.5)) figOutline(ctx, A, B, LK.fig.outline * clamp(Math.hypot(T.a, T.b) * S / 700, 0.6, 1.6), LK.fig.outlineCol);   // LOOK: ink / miniature line
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = light.alpha === undefined ? 1 : light.alpha; ctx.drawImage(A, 0, 0); ctx.restore();
   const pt = q => [pl.x + S * f * q[0], pl.y + S * q[1]];
   return { pt, hip: pt(info.hip), N: pt(info.N), HC: pt(info.HC), handN: pt(info.handN), handF: pt(info.handF) };

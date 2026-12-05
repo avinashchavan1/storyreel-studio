@@ -13,7 +13,7 @@ const FRAME = process.env.FRAME || SCRIPT_.frame || 'tall';   // tall | wide | t
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.ttf': 'font/ttf', '.png': 'image/png' };
 (async () => {
   const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.split('?')[0]);
-    if (u === '/x/series.js') { s.writeHead(200, { 'Content-Type': 'text/javascript' }); s.end('const SERIES = ' + fs.readFileSync(path.join(SERIES, 'series.json'), 'utf8') + ';\nconst PLATFORM = ' + JSON.stringify(process.env.PLATFORM || 'instagram') + ';\nconst FRAME = ' + JSON.stringify(FRAME) + ';'); return; }
+    if (u === '/x/series.js') { s.writeHead(200, { 'Content-Type': 'text/javascript' }); s.end('const SERIES = ' + fs.readFileSync(path.join(SERIES, 'series.json'), 'utf8') + ';\nconst PLATFORM = ' + JSON.stringify(process.env.PLATFORM || 'instagram') + ';\nconst FRAME = ' + JSON.stringify(FRAME) + ';\nconst LOOK = ' + JSON.stringify(process.env.LOOK || '') + ';'); return; }
     if (u === '/x/timeline.json' && process.env.TIMELINE) { s.writeHead(200, { 'Content-Type': 'application/json' }); s.end(fs.readFileSync(path.join(REEL, 'src', process.env.TIMELINE))); return; }   // short cut
     const f = resolve(u); if (!f) { s.writeHead(404); s.end(); return; } fs.readFile(f, (e, d) => { if (e) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); s.end(d); }); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port;
