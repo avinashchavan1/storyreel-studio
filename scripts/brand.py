@@ -5,7 +5,7 @@
 import json, mimetypes, os, subprocess, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import C, SID, SUPA, STUDIO, SER, REELS, HF_MASTERS, HANDLES
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); BRAND = os.path.join(ROOT, "brand")
-BASE = SUPA; H = {"apikey": "proxy-injected"}
+BASE = SUPA; H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected")}
 ASSETS = ["avatar_1080.png", "youtube_profile_800.png", "youtube_banner_2560x1440.jpg", "youtube_watermark_300.png"]
 SOCIAL = os.path.join(BRAND, "kit", "social")          # Facebook cover, Instagram highlight covers, intro post (brand/make_social_kit.py)
 if os.path.isdir(SOCIAL): ASSETS += [os.path.join("kit", "social", f) for f in sorted(os.listdir(SOCIAL)) if f.endswith((".png", ".jpg"))]

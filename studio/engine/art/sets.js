@@ -269,6 +269,7 @@ function flame(ctx, x, y, s, t, seed = 0) {
   glow(ctx, x, y - s * 0.6, s * 9 * f, '#f4a03a', 0.30); glow(ctx, x, y - s * 0.6, s * 3.6, '#ffd884', 0.55);
   const fl = (h, w, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w * 1.1, y - h * 0.5, x + sway, y - h * f); ctx.quadraticCurveTo(x + w * 1.1, y - h * 0.5, x + w, y); ctx.quadraticCurveTo(x, y + w * 0.9, x - w, y); ctx.fill(); };
   fl(s * 2.3, s * 0.62, '#f0782a'); fl(s * 1.75, s * 0.44, '#ffc24a'); fl(s * 1.05, s * 0.26, '#fff3c0');
+  if (typeof VX === 'function' && VX('smoke')) smokeWisp(ctx, x + sway, y - s * 2.2, s, t, seed);   // v7: a thread of smoke
 }
 
 // ---- an elder's hermitage on a lotus lake ----

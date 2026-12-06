@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel imp
 
 STUDIO = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "studio")
 
-BASE = SUPA; H = {"apikey": "proxy-injected"}   # key injected by the environment proxy
+BASE = SUPA; H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected")}   # key injected by the environment proxy
 
 _M = json.load(open(os.path.join(SER, "series.json"))).get("cast_meta", {})
 RIG = _M.get("rig_to_character", {})      # CH key used in shots.js -> character key, e.g. {"bro": "brother"}; default: same key

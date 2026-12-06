@@ -110,12 +110,21 @@ function makeTextures() {
 
 // ---- camera helper: draw fn in a parallax-transformed space ----
 function withCam(ctx, cam, depth, fn) {
-  const z = 1 + ((cam.z || 1) - 1) * (0.55 + 0.45 * depth);
-  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2 - (cam.x || 0) * (0.15 + 0.85 * depth), -H / 2 - (cam.y || 0) * (0.15 + 0.85 * depth));
+  // LOOK parallax (looks.js): a slow drift of the set's camera, so far layers slide less than near ones (2.5D depth), and a deeper zoom split
+  const PX = typeof LK !== 'undefined' && LK && LK.parallax, tt = typeof NOW_T !== 'undefined' ? NOW_T : 0;
+  const ox = PX ? PX.x * (0.7 * Math.sin(tt * TAU / 11) + 0.3 * noise1(tt * 0.21 + 4.2)) : 0, oy = PX ? PX.y * Math.sin(tt * TAU / 14 + 1.1) : 0;
+  const z = 1 + ((cam.z || 1) - 1) * (PX ? (1 - PX.zDepth) + PX.zDepth * depth : 0.55 + 0.45 * depth);
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2 - ((cam.x || 0) + ox) * (0.15 + 0.85 * depth), -H / 2 - ((cam.y || 0) + oy) * (0.15 + 0.85 * depth));
   if (cam.rot) { ctx.translate(W / 2, H / 2); ctx.rotate(cam.rot); ctx.translate(-W / 2, -H / 2); }
   fn(ctx); ctx.restore();
 }
-function drawLayer(ctx, cam, layer) { withCam(ctx, cam, layer.depth, c => c.drawImage(layer.c, -M, -M)); }
+function drawLayer(ctx, cam, layer) {
+  if (layer.kind && typeof SCENE_KIND !== 'undefined') SCENE_KIND = layer.kind;   // LOOK scene tag: which place is on screen
+  const d = typeof dofAmount === 'function' ? dofAmount(layer.depth, cam) : 0;   // LOOK focus pull: far layers soften (a pre-blurred copy faded in)
+  const LV = typeof LK !== 'undefined' && LK && LK.live, tt = typeof NOW_T !== 'undefined' ? NOW_T : 0;   // LOOK live sets: the sky drifts, trees sway in the breeze
+  const sky = LV && layer.depth <= 0.12 ? 34 * Math.sin(tt * TAU / 46 + 1.7) : 0, sk = LV && layer.depth >= 0.25 && layer.depth < 1.0 && SWAY_SETS[layer.kind] ? (0.0032 * (WIND(tt) - 0.5) * 2 + 0.0014 * Math.sin(tt * 0.9 + layer.depth * 7)) * (0.6 + 0.4 * layer.depth) : 0;
+  withCam(ctx, cam, layer.depth, c => { if (sky) c.translate(sky, 0); if (sk) c.transform(1, 0, sk, 1, -sk * (H + M), 0); c.drawImage(typeof VX === 'function' && VX('haze') ? hazedLayer(layer) : layer.c, -M, -M); if (d > 0.02) { const a = c.globalAlpha; c.globalAlpha = a * d; c.drawImage(blurredLayer(layer), -M, -M); c.globalAlpha = a; } });
+}
 function newLayer(depth) { const c = mk(W + 2 * M, H + 2 * M), x = c.getContext('2d'); x.translate(M, M); return { c, x, depth }; }
 
 // ---- shared ambient effects ----

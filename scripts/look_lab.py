@@ -3,7 +3,8 @@
   python3 scripts/look_lab.py <reel dir> paper,miniature,comic,cinema,anime [--workers 3]
   python3 scripts/look_lab.py <reel dir> grid      # side-by-side grid of the finished cuts (classic preview + looks)
 Same voice and music (the reel's existing mix: mix_short.wav for SHORT40 reels, else mix.wav): 0 ElevenLabs credits.
-Output: <reel>/out/<ID>_LOOK_<name>.mp4. Chunks are resumable (.done markers)."""
+Output: <reel>/out/<ID>_LOOK_<name>.mp4. Chunks are resumable (.done markers).
+v6 looks also write <ID>_LOOK_<name>.events.json, mix the picture's sounds in (scripts/foley.py) and run scripts/reel_qa.py (out/<ID>_QA.md)."""
 import json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); JS = os.path.join(HERE, "..", "studio", "engine", "js", "render.js")
 LOOKS = ["paper", "miniature", "comic", "cinema", "anime"]
@@ -33,11 +34,19 @@ def cut(reel, look, workers=3):
             run.remove((p, n))
             if p.returncode: sys.exit(f"chunk failed: {n}.log")
             open(n + ".done", "w").write("ok")
+    evs = []   # v6: sound + QA events from every chunk -> one file; foley mixes the picture's sounds into the reel's mix
+    for n in names:
+        if os.path.exists(n + ".events.json"): evs += json.load(open(n + ".events.json"))
+    evf = os.path.join(out, f"{rid}_LOOK_{look}.events.json")
+    if evs:
+        json.dump(sorted(evs, key=lambda e: e["t"]), open(evf, "w"))
+        fxmix = os.path.join(tmp, "mix_fx.wav"); subprocess.run([sys.executable, os.path.join(HERE, "foley.py"), reel, evf, mix, fxmix], check=True); mix = fxmix
     open(os.path.join(tmp, "list.txt"), "w").write("".join(f"file '{os.path.basename(n)}'\n" for n in names))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", os.path.join(tmp, "list.txt"), "-i", mix, "-map", "0:v", "-map", "1:a",
                     "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-shortest", final], check=True)
+    if evs: subprocess.run([sys.executable, os.path.join(HERE, "reel_qa.py"), reel, final, evf])   # QA report (out/<ID>_QA.md); never blocks the cut
     for n in names:
-        for f in (n, n + ".done", n + ".log"):
+        for f in (n, n + ".done", n + ".log", n + ".events.json"):
             if os.path.exists(f): os.remove(f)
     print("CUT", final); return final
 
@@ -47,7 +56,7 @@ def grid(reel):
     cuts = [(l, os.path.join(out, f"{rid}_LOOK_{l}.mp4")) for l in ["classic"] + LOOKS]
     cuts = [(l, f) for l, f in cuts if os.path.exists(f)]
     if not cuts: sys.exit("no cuts yet")
-    names = {"classic": "0 NOW", "paper": "1 PAINTED PAPER", "miniature": "2 MINIATURE", "comic": "3 COMIC INK", "cinema": "4 CINEMATIC 2.5D", "anime": "5 ANIME-FILM PAINT"}
+    names = {"classic": "0 NOW", "paper": "1 PAINTED PAPER", "miniature": "2 MINIATURE", "comic": "3 COMIC INK", "cinema": "4 CINEMATIC 2.5D", "anime": "5 ANIME-FILM PAINT", "smooth": "CLASSIC, SMOOTHER"}
     font = os.path.join(HERE, "..", "studio", "engine", "fonts", "Montserrat.ttf")
     inp, fl = [], []
     for i, (l, f) in enumerate(cuts):

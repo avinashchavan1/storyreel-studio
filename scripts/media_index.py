@@ -9,7 +9,7 @@ live post links per platform with their dates. Run after uploads and posts (uplo
 Keys are network secrets (proxy-injected); nothing secret is written."""
 import json, os, subprocess, sys, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import C, ROOT, SID, SUPA, SER, HF_MASTERS
-H = {"apikey": "proxy-injected"}
+H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected")}
 APP = C.get("app_url", "").rstrip("/")
 def get(q):
     return json.loads(urllib.request.urlopen(urllib.request.Request(f"{SUPA}/rest/v1/{q}", headers=H), timeout=60).read())

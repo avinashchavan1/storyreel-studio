@@ -23,7 +23,7 @@ const CH = {
   deity:    { kind: 'man', god: true, skin: '#3f78b4', skinSh: '#22487a', cloth: '#b4201c', clothSh: '#6e1420', sash: '#e6b450', hair: '#0e1a34' },
 };
 const GOLD = '#f0c060', GOLDSH = '#b07a2a';
-const POSE0 = { lean: 0.02, head: 0, aN: [-0.062, 0.358], aF: [0.05, 0.362], lN: [0.1, 0.03], lF: [-0.11, 0.03], brow: 0, eye: 1, mouth: 0, smile: 0.15, gaze: [0, 0], tear: 0, handN: 'relaxed', handF: 'relaxed', sit: 0, bowAng: 0, pleat: 0, elN: 1, elF: 1, dy: 0 };
+const POSE0 = { lean: 0.02, head: 0, aN: [-0.062, 0.358], aF: [0.05, 0.362], lN: [0.1, 0.03], lF: [-0.11, 0.03], brow: 0, eye: 1, mouth: 0, smile: 0.15, gaze: [0, 0], tear: 0, bless: 0, handN: 'relaxed', handF: 'relaxed', sit: 0, bowAng: 0, pleat: 0, elN: 1, elF: 1, dy: 0 };
 function P(o) { return Object.assign({}, POSE0, o || {}); }
 function lerpPose(a, b, t) {
   const o = {}; for (const k in a) { const va = a[k], vb = b[k] === undefined ? va : b[k]; o[k] = Array.isArray(va) ? va.map((v, i) => lerp(v, vb[i], t)) : typeof va === 'number' ? lerp(va, vb, t) : (t > 0.5 ? vb : va); } return o;
@@ -32,7 +32,7 @@ function lerpPose(a, b, t) {
 const ACT = {
   stand: {}, bow: { lean: 0.28, head: 0.18, aN: [0.1, 0.2], aF: [0.12, 0.2], handN: 'namaste', handF: 'namaste', eye: 0.5 },
   namaste: { aN: [0.1, 0.12], aF: [0.11, 0.12], handN: 'namaste', handF: 'namaste', smile: 0.3 },
-  bless: { aN: [0.16, -0.06], handN: 'palm', smile: 0.45, eye: 0.85, head: -0.04 },
+  bless: { aN: [0.16, -0.06], handN: 'palm', smile: 0.45, eye: 0.85, head: -0.04, bless: 1 },
   point: { aN: [0.36, -0.02], handN: 'point', head: -0.03, brow: 0.3 },
   kneel: { sit: 0.8, lN: [0.9, 1.6], lF: [0.3, 1.2], lean: 0.08, aN: [0.1, 0.12], aF: [0.11, 0.12], handN: 'namaste', handF: 'namaste' },
   weep: { lean: 0.12, head: 0.22, aN: [0.05, -0.03], aF: [0.07, -0.02], handN: 'palm', handF: 'palm', eye: 0.35, brow: 0.8, tear: 1, smile: -0.4 },
@@ -42,17 +42,19 @@ const ACT = {
 };
 // act([[t0,'stand'],[1.2,'bow'],[2.6,'stand']], u, extra): eased pose-to-pose acting over a shot (u = time in the shot)
 function act(keys, u, extra) {
-  const K = keys.map(([tk, name, o]) => [tk, P(Object.assign({}, ACT[name] || {}, o || {}, extra || {}))]);
+  const K = keys.map(([tk, name, o]) => [tk, P(Object.assign({ acted: 1 }, ACT[name] || {}, o || {}, extra || {}))]);   // acted: auto-acting leaves it alone
   if (u <= K[0][0]) return K[0][1]; for (let j = 1; j < K.length; j++) if (u < K[j][0]) return lerpPose(K[j - 1][1], K[j][1], sm((u - K[j - 1][0]) / (K[j][0] - K[j - 1][0])));
   return K[K.length - 1][1];
 }
 function walkPose(ph, A = 0.42, base) {
   const s = Math.sin(ph), c = Math.cos(ph);
-  return Object.assign(P(base), { lN: [A * s, 0.08 + 0.6 * Math.max(0, c)], lF: [-A * s, 0.08 + 0.6 * Math.max(0, -c)], aN: [-0.06 - 0.11 * s, 0.34], aF: [0.055 + 0.11 * s, 0.345], pleat: -s * 0.03 });
+  const q = Object.assign(P(base), { lN: [A * s, 0.08 + 0.6 * Math.max(0, c)], lF: [-A * s, 0.08 + 0.6 * Math.max(0, -c)], aN: [-0.06 - 0.11 * s, 0.34], aF: [0.055 + 0.11 * s, 0.345], pleat: -s * 0.03 });
+  return typeof gaitPose === 'function' && A > 0.05 ? gaitPose(q, ph, 'walk') : q;   // LOOK gait: weight in the walk
 }
 function runPose(ph, base) {
   const s = Math.sin(ph), c = Math.cos(ph);
-  return Object.assign(P(base), { lean: 0.3, lN: [0.2 + 0.8 * s, 0.25 + 1.2 * Math.max(0, c)], lF: [0.2 - 0.8 * s, 0.25 + 1.2 * Math.max(0, -c)], aN: [-0.02 - 0.15 * s, 0.22 - 0.03 * c], aF: [0.2 + 0.05 * s, 0.14], pleat: -0.05 });
+  const q = Object.assign(P(base), { lean: 0.3, lN: [0.2 + 0.8 * s, 0.25 + 1.2 * Math.max(0, c)], lF: [0.2 - 0.8 * s, 0.25 + 1.2 * Math.max(0, -c)], aN: [-0.02 - 0.15 * s, 0.22 - 0.03 * c], aF: [0.2 + 0.05 * s, 0.14], pleat: -0.05 });
+  return typeof gaitPose === 'function' ? gaitPose(q, ph, 'run') : q;
 }
 function ik(sh, tg, l1, l2, sgn) {
   let dx = tg[0] - sh[0], dy = tg[1] - sh[1], d = Math.hypot(dx, dy); const mx = l1 + l2 - 1e-4; if (d > mx) { dx *= mx / d; dy *= mx / d; d = mx; } if (d < 0.02) d = 0.02;
@@ -97,7 +99,7 @@ function drawHead(x, ch, p) {
   // ear + earring
   dab(x, -0.14, 0.03, 0.065, 0.1, 0.1, mix(ch.skin, ch.skinSh, 0.45)); line(x, [[-0.13, -0.03], [-0.17, 0.03], [-0.13, 0.07]], 0.016, ch.skinSh, 0.8);
   if (ch.vanara) { dab(x, -0.16, -0.02, 0.12, 0.15, 0, ch.skin); dab(x, -0.15, -0.01, 0.07, 0.09, 0, ch.muzzle, 0.8); }
-  if (!dem && !ch.elder && !ch.plain && !ch.vanara) { dab(x, -0.14, 0.16, 0.038, 0.038, 0, GOLD); if (fem) { dab(x, -0.14, 0.23, 0.05, 0.045, 0, GOLD); dab(x, -0.14, 0.275, 0.02, 0.02, 0, '#b8261e'); } } else if (dem) dab(x, -0.14, 0.17, 0.05, 0.05, 0, GOLD);
+  const es = (p.swing || 0) * 0.07; if (!dem && !ch.elder && !ch.plain && !ch.vanara) { dab(x, -0.14 + es * 0.5, 0.16, 0.038, 0.038, 0, GOLD); if (fem) { dab(x, -0.14 + es, 0.23, 0.05, 0.045, 0, GOLD); dab(x, -0.14 + es * 1.3, 0.275, 0.02, 0.02, 0, '#b8261e'); } } else if (dem) dab(x, -0.14, 0.17, 0.05, 0.05, 0, GOLD);
   // hair
   if (ch.vanara) {      // fur cap with a ragged edge, a light muzzle round mouth and nose, a heavy brow
     const pts = []; for (let i = 0; i < 18; i++) { const a = Math.PI * 1.05 + i / 17 * Math.PI * 0.95, rr = 0.56 + (i % 2) * 0.05; pts.push([0.0 + Math.cos(a) * rr * 0.95, -0.02 + Math.sin(a) * rr]); }
@@ -191,6 +193,7 @@ function drawBow(x, hand, ang, flipString) {
   x.restore();
 }
 function drawHand(x, h, el, type, col, colSh) {
+  if (typeof LK !== 'undefined' && LK && LK.hands) return drawHandFine(x, h, el, type, col, colSh);   // LOOK: finger poses
   const a = Math.atan2(h[1] - el[1], h[0] - el[0]);
   x.save(); x.translate(h[0], h[1]); x.rotate(a);
   if (type === 'point') { dab(x, 0.012, 0, 0.024, 0.02, 0, col); limb(x, [0.02, -0.006], [0.085, -0.012], 0.016, 0.011, col); dab(x, 0.018, 0.012, 0.016, 0.011, 0.3, colSh, 0.6); }
@@ -210,19 +213,39 @@ function drawFigure(ctx, ch, pose, pl, light = {}) {
   // ground shadow (drawn straight on ctx)
   if (light.shadow !== 0) { ctx.save(); ctx.translate(pl.x, pl.y + S * 0.004); ctx.scale(1, 0.22); glow(ctx, 0, 0, S * 0.24, '#03040f', light.shadow || 0.55); ctx.restore(); }
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.setTransform(T); x.transform(S * f, 0, 0, S, pl.x, pl.y); x.lineJoin = 'round';
-  if (typeof lifePose === 'function') pose = lifePose(ch, pose);   // LOOK lab: idle breathing, sway, gaze drift, blinks (looks.js)
+  const LKon = typeof LK !== 'undefined' && LK; if (LKon && typeof figKey === 'function') FIG_KEY = figKey(ch);
+  if (typeof springPose === 'function') pose = springPose(ch, pose);   // LOOK: pose springs (follow-through on pose changes)
+  if (typeof lifePose === 'function') pose = lifePose(ch, pose, pl);   // LOOK lab: idle breathing, sway, gaze drift, blinks (looks.js)
   const info = figureBody(x, ch, pose);
   x.setTransform(1, 0, 0, 1, 0, 0);
+  if (LKon && LK.contact) contactFX(ctx, ch, pose, pl, info, S, f);   // LOOK: foot shadows + dust on steps (under the figure)
+  if (LKon && VX('longShadow')) figLongShadow(ctx, A, T, pl, S, light, pose);   // v7: long shadow from a low sun
   if (light.tint) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = rgba(light.tint, light.tintA === undefined ? 0.25 : light.tintA); x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
+  if (LKon && VX('figLight') && light.rim) figLightWrap(x, T, pl, S, light);   // v7: key light wraps onto the lit side
   if (light.rim) {
     const b = B.getContext('2d'), zs = Math.hypot(T.a, T.b) * S, d = (light.dir || 1), off = clamp(zs * 0.0055, 2, 7);
     b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, W, H); b.drawImage(A, 0, 0); b.globalCompositeOperation = 'destination-out'; b.drawImage(A, -d * off, off * 0.75);
     b.globalCompositeOperation = 'source-in'; b.fillStyle = light.rim; b.fillRect(0, 0, W, H); b.globalCompositeOperation = 'source-over';
-    x.globalAlpha = light.rimA === undefined ? 0.8 : light.rimA; x.drawImage(B, 0, 0); x.globalAlpha = 1;
+    if (LKon) LIGHT_DIR += d;   // LOOK: which side the light comes from (the light leak follows it)
+    let rA = light.rimA === undefined ? 0.8 : light.rimA;   // LOOK flicker: in fire-lit sets the warm rim light flickers like lamp flame
+    if (typeof LK !== 'undefined' && LK && LK.flicker && FIRE_SCENES[SCENE_KIND]) rA *= 0.78 + 0.3 * (0.5 + 0.5 * noise1(NOW_T * 8 + pl.x * 0.01));
+    x.globalAlpha = clamp(rA); x.drawImage(B, 0, 0); x.globalAlpha = 1;
   }
   if (typeof LK !== 'undefined' && LK && LK.fig.outline && light.outline !== 0 && (light.alpha === undefined || light.alpha > 0.5)) figOutline(ctx, A, B, LK.fig.outline * clamp(Math.hypot(T.a, T.b) * S / 700, 0.6, 1.6), LK.fig.outlineCol);   // LOOK: ink / miniature line
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = light.alpha === undefined ? 1 : light.alpha; ctx.drawImage(A, 0, 0); ctx.restore();
+  if (LKon && LK.vfx && typeof figMaskAdd === 'function') figMaskAdd(ctx, A, light.alpha === undefined ? 1 : light.alpha);   // v7: where the characters are (their colour is kept under glow)
   const pt = q => [pl.x + S * f * q[0], pl.y + S * q[1]];
+  if (LKon) {
+    if (LK.contact) contactFront(ctx, ch, pose, pl, info, S, f);   // grass at the feet, in front
+    const al = light.alpha === undefined ? 1 : light.alpha, m = ctx.getTransform(), hc = pt(info.HC), zs = Math.hypot(T.a, T.b) * S;
+    FRAME_FIGS.push({ x: m.a * hc[0] + m.c * hc[1] + m.e, y: m.b * hc[0] + m.d * hc[1] + m.f, r: zs * 0.075, a: al * (ctx.globalAlpha === undefined ? 1 : ctx.globalAlpha), name: typeof figName === 'function' ? figName(ch) : '' });
+    if (LK.divine && (pose.bless || 0) > 0.05) { const hn = pt(info.handN); blessFX(ctx, hn[0], hn[1] - S * 0.04, S, NOW_T, pose.bless * al, f);   // blessing sparkles
+      const bk = 'B' + FIG_KEY, was = _feet.get(bk); if (pose.bless > 0.5 && !(was && was.on && NOW_T - was.t < 0.2)) ev('bless', {}); _feet.set(bk, { on: pose.bless > 0.5, t: NOW_T }); }
+  }
+  if (typeof LK !== 'undefined' && LK && LK.glint && (ch.god || ch.crown || ch.band) && (light.alpha === undefined || light.alpha > 0.5)) {   // crown glint
+    const zs = Math.hypot(T.a, T.b) * S, sd = (pl.x * 0.37 + S * 0.11) % 7, per = 3.2 + 1.4 * hash(sd), ph = (NOW_T + sd) % per;
+    if (zs > 260 && ph < 0.5) { const c = pt([info.HC[0] - 0.01, info.HC[1] - 0.075]), m = ctx.getTransform(); glint(ctx, m.a * c[0] + m.c * c[1] + m.e, m.b * c[0] + m.d * c[1] + m.f, zs * 0.045, Math.sin(Math.PI * ph / 0.5) * 0.95); }
+  }
   return { pt, hip: pt(info.hip), N: pt(info.N), HC: pt(info.HC), handN: pt(info.handN), handF: pt(info.handF) };
 }
 function figureBody(x, ch, p) {
@@ -261,6 +284,14 @@ function figureBody(x, ch, p) {
   if ((ch.vanara && !ch.bear) || ch.tail) { const ph = (p.tail || 0); line(x, [add(hip, [-0.05, 0.0]), add(hip, [-0.2, 0.06]), add(hip, [-0.32 + ph * 0.04, -0.06]), add(hip, [-0.33 + ph * 0.06, -0.22]), add(hip, [-0.26 + ph * 0.05, -0.32])], 0.034, ch.fur || ch.skin); dab(x, hip[0] - 0.26 + ph * 0.05, hip[1] - 0.33, 0.03, 0.03, 0, ch.skinSh); }
   if (ch.bow && p.bow === 'F') drawBow(x, aF.hand, p.bowAng);
   if (ch.bow && p.bow === 'B') drawBow(x, add(N, rot([-0.09, 0.03], lean)), 0.3 + lean);
+  const LKf = typeof LK !== 'undefined' && LK, sw = p.swing || 0;
+  if (LKf && LK.secondary && man && ch.god && !ch.sage && !ch.vanara && p.sit < 0.5) {   // LOOK: an uttariya (scarf) trailing behind the shoulders, in the breeze
+    const fl = Math.sin(NOW_T * 3.1 + hip[0] * 9), col = mix(ch.sash, ch.cloth, 0.45), a0 = add(N, rot([-0.05, 0.03], lean)), a1 = add(hip, [-0.1 - 0.04 * sw, -0.16 + 0.01 * fl]),
+      a2 = add(hip, [-0.13 - 0.08 * sw, -0.02 + 0.015 * fl]), a3 = add(hip, [-0.15 - 0.13 * sw + 0.02 * fl, 0.09 + 0.02 * Math.sin(NOW_T * 4.3)]);
+    ribbon(x, [a0, a1, a2, a3], [0.012, 0.03, 0.04, 0.034], col, mix(col, '#000000', 0.28), NOW_T); }
+  if (LKf && LK.props && ch.mace && p.mace !== 0 && p.sit < 0.5) {   // LOOK: the mace, held in the far hand over the shoulder, or resting at the side
+    if (!maceCarry(p, ch)) drawMace(x, [-0.2, -0.01], [0.16, -0.99], 0.4);   // resting on the ground at the side (the hands are busy)
+  }
   drawArm(aF, shF, true, p.handF);
   if (ch.bow && p.quiver !== 0) { const q0 = add(N, rot([-0.125, -0.085], lean)), q1 = add(N, rot([-0.035, 0.2], lean)); limb(x, q1, q0, 0.04, 0.055, '#5c3a2a'); stroke(x, q0[0], q0[1], q1[0], q1[1], 0.008, '#c98a4a', 0.5); for (let i = 0; i < 3; i++) { const e = add(q0, rot([-0.012 + i * 0.014, -0.06 - i * 0.008], lean)); stroke(x, q0[0] + (i - 1) * 0.012, q0[1], e[0], e[1], 0.006, '#3a2a22'); stroke(x, e[0], e[1] + 0.02, e[0] - 0.002, e[1] - 0.012, 0.016, i === 1 ? '#c4261e' : '#e8e0d0'); } }
   const drawLeg = (L, far) => {
@@ -323,10 +354,11 @@ function figureBody(x, ch, p) {
     for (let i = 0; i < 3; i++) line(x, tp([[-0.02 + i * 0.03, 0.0], [0.03 + i * 0.02, -0.14], [0.05 + i * 0.012, -0.29]]), 0.006, clothSh, 0.7);
     for (let i = 0; i < 13; i++) { const t = i / 12, q = add(hip, rot([lerp(-0.03, 0.07, t) * bw, -0.3 + Math.sin(t * Math.PI) * 0.15], lean)); dab(x, q[0], q[1], 0.0085, 0.0085, 0, '#2c1610'); }
   }
+  if (typeof LK !== 'undefined' && LK && LK.props && ch.flute && p.flute !== 0) drawFlute(x, add(hip, rot([0.075, -0.075], lean)), add(hip, rot([-0.07, 0.03], lean)));   // LOOK: Lord Krishna's flute in the sash
   // --- garland: ch.garland = 'gold' (a jewelled golden chain, e.g. Indra's gift to Vali) | 'flowers' (a flowering creeper, e.g. Sugriva's gajapushpi)
   if (ch.garland || p.garland) {
     const g = p.garland || ch.garland, n = g === 'gold' ? 15 : 13;
-    for (let i = 0; i < n; i++) { const t = i / (n - 1), q = add(hip, rot([lerp(-0.07, 0.08, t) * bw, -0.305 + Math.sin(t * Math.PI) * 0.24], lean));
+    for (let i = 0; i < n; i++) { const t = i / (n - 1), q = add(hip, rot([lerp(-0.07, 0.08, t) * bw - (p.swing || 0) * 0.035 * Math.sin(t * Math.PI), -0.305 + Math.sin(t * Math.PI) * 0.24], lean));
       if (g === 'gold') { dab(x, q[0], q[1], 0.024, 0.021, 0, i % 2 ? '#ffd65a' : GOLD); dab(x, q[0] - 0.006, q[1] - 0.006, 0.008, 0.007, 0, '#fff4c0', 0.9); if (i % 3 === 1) dab(x, q[0], q[1] + 0.004, 0.009, 0.009, 0, i % 2 ? '#c41e3a' : '#2a7a9a'); }
       else { dab(x, q[0], q[1], 0.02, 0.012, t * 3, '#2e7a2a'); if (i % 2 === 0) { dab(x, q[0], q[1], 0.026, 0.023, 0, i % 4 ? '#fbf6ea' : '#f4a8c0'); dab(x, q[0], q[1], 0.006, 0.006, 0, '#e8b23a'); } } }
     if (g === 'gold') { const q = add(hip, rot([0.005 * bw, -0.05], lean)); dab(x, q[0], q[1], 0.036, 0.044, 0, '#ffd65a'); dab(x, q[0], q[1], 0.016, 0.02, 0, '#c41e3a'); }
@@ -340,11 +372,23 @@ function figureBody(x, ch, p) {
     const pot = [h[0] + 0.012, h[1] - 0.2]; stroke(x, pot[0], pot[1] - 0.05, pot[0] + 0.03, pot[1] + 0.03, 0.005, '#2c1c14'); dab(x, pot[0] + 0.035, pot[1] + 0.07, 0.038, 0.04, 0, '#b8862e'); dab(x, pot[0] + 0.035, pot[1] + 0.03, 0.02, 0.008, 0, '#8a6020'); dab(x, pot[0] + 0.022, pot[1] + 0.06, 0.012, 0.018, 0.3, '#f6dc8a', 0.8); line(x, [[pot[0] + 0.07, pot[1] + 0.06], [pot[0] + 0.1, pot[1] + 0.04], [pot[0] + 0.105, pot[1] + 0.02]], 0.01, '#b8862e'); }
   if (ch.bow && p.bow === 'N') drawBow(x, aN.hand, p.bowAng);
   if (p.pot) { const h = aN.hand; dab(x, h[0] + 0.03, h[1] + 0.005, 0.042, 0.04, 0, '#8a4e3a'); dab(x, h[0] + 0.03, h[1] - 0.034, 0.024, 0.009, 0, '#6a3628'); dab(x, h[0] + 0.016, h[1] - 0.004, 0.012, 0.018, 0.3, '#e8a878', 0.8); }
+  if (typeof LK !== 'undefined' && LK && LK.props && ch.mace && p.mace !== 0 && p.sit < 0.5 && maceCarry(p, ch)) {   // carried in the near hand, over the shoulder
+    const tg = add(shN, rot([-0.13 - 0.04 * (p.swing || 0), -0.15], lean)), d0 = [tg[0] - aN.hand[0], tg[1] - aN.hand[1]], dl = Math.hypot(d0[0], d0[1]) || 1; drawMace(x, aN.hand, [d0[0] / dl, d0[1] / dl], 0.36); }
   drawArm(aN, shN, false, p.handN);
   if (p.handN === 'namaste') { const h = aN.hand; x.save(); x.translate(h[0], h[1]); x.rotate(0.2); blob(x, [[-0.02, 0.022], [-0.022, -0.03], [0.0, -0.078], [0.022, -0.03], [0.02, 0.022]], skin); stroke(x, 0.0, -0.07, 0.0, 0.01, 0.004, skinSh, 0.8); x.restore(); }
-  return { hip, N, HC, handN: aN.hand, handF: aF.hand };
+  return { hip, N, HC, handN: aN.hand, handF: aF.hand, ftN: p.sit < 0.5 && !fem ? LN.ft : (fem ? [0.03, 0] : null), ftF: p.sit < 0.5 && !fem ? LF.ft : (fem ? [-0.03, 0] : null) };
 }
 
+// a cloth ribbon along a centre line: tapered width, a soft ripple on the edges, a darker fold down the middle (LOOK scarf)
+function ribbon(x, pts, ws, col, fold, t) {
+  const L = [], R = [], n = 14;
+  for (let i = 0; i <= n; i++) { const u = i / n, seg = Math.min(pts.length - 2, Math.floor(u * (pts.length - 1))), f = u * (pts.length - 1) - seg, p0 = pts[seg], p1 = pts[seg + 1];
+    const c = [lerp(p0[0], p1[0], f), lerp(p0[1], p1[1], f)], dx = p1[0] - p0[0], dy = p1[1] - p0[1], dl = Math.hypot(dx, dy) || 1, w = lerp(ws[seg], ws[seg + 1], f) * (1 + 0.18 * u * Math.sin(t * 5 - u * 9));
+    L.push([c[0] - dy / dl * w / 2, c[1] + dx / dl * w / 2]); R.push([c[0] + dy / dl * w / 2, c[1] - dx / dl * w / 2]); }
+  x.fillStyle = col; x.beginPath(); L.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); R.reverse().forEach(q => x.lineTo(q[0], q[1])); x.closePath(); x.fill();
+  R.reverse(); line(x, L.slice(3).map((q, i) => [lerp(q[0], R[i + 3][0], 0.62), lerp(q[1], R[i + 3][1], 0.62)]), 0.005, fold, 0.6);
+}
+const maceCarry = (p, ch) => (p.handN === 'relaxed' || p.handN === 'hold') && !(ch.bow && p.bow === 'N');
 // ---------- golden deer ----------
 function drawDeer(ctx, px, py, s, ph, lift, face = 1) {
   ctx.save(); ctx.translate(px, py - lift); ctx.scale(s * face, s);

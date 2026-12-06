@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { CalendarClock, CheckCircle2, Clapperboard, Clock, Flame, Hammer, Lightbulb } from "lucide-react";
+import { CalendarClock, CheckCircle2, Clapperboard, Clock, Flame, Hammer, Lightbulb, Shuffle } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button, ErrorNote, Spinner, StageBadge, fmtLen } from "../components/ui";
@@ -8,6 +8,7 @@ import { studio, useAllFiles, useConnections, useFollowers, useMediaUrl, usePubl
 import { KIND_LABEL, type FileRow, type Publication, type Reel } from "../lib/types";
 import { doubleCandidate, weeklyOn, MAJOR, MIN_BACKLOG, occasionsOn, upcoming } from "../lib/occasions";
 import { bestHour, confidence, dayName, explain, fmtHour, istDate, istParts, isTestTurn, observations, planDays, testHour, type Main, type ObsSet, type TestQueue } from "../lib/bestTime";
+import { reshufflePlan, slotOptions, type Reshuffle } from "../lib/reshuffle";
 import calendarCfg from "../../calendar.json";
 const SHOW_FEST = (calendarCfg as { festival_plan?: boolean }).festival_plan !== false;   // calendar.json → festival_plan: false hides the Festival plan
 
@@ -98,6 +99,7 @@ export default function Timeline() {
 
         <Phase icon={<CalendarClock size={16} />} tone="amber" title="Ready to post" note="Watch it, check the citations, then post from the reel page" />
         {ready.length === 0 && <Empty>Nothing waiting. The next reel is in production.</Empty>}
+        <ReshuffleButton reels={everything} pubs={pubs.data ?? []} obs={obs} tests={tests} />
         {ready.length > 0 && <AutoFill plan={plan} byReel={byReel} todayN={todayN} obs={obs} pubs={pubs.data ?? []} />}
         {ready.length > 0 && <BestTimeCard obs={obs} />}
         {plan.map((s) => <Item key={s.reel.id} r={s.reel} cover={covers[s.reel.id]} when={`Post ${dayName(s.day)}`} pubs={byReel[s.reel.id]} dot="amber" hint={!s.reel.reviewed ? "Waiting for your check" : undefined}
@@ -280,6 +282,74 @@ function AutoFill({ plan, byReel, todayN, obs, pubs }: { plan: { reel: Reel; day
       <div><Button variant="primary" size="sm" disabled={!todo.length || st.busy} onClick={run}><CalendarClock size={14} /> {st.busy ? "Scheduling…" : `Schedule ${todo.length} reel${todo.length === 1 ? "" : "s"}`}</Button></div>
       {st.msg && <p className="text-emerald-700 dark:text-emerald-300">{st.msg}</p>}
       {st.errs?.map((e) => <p key={e} className="text-vermilion">{e}</p>)}
+    </li>
+  );
+}
+
+// Re-shuffle (owner, Dec 6 2026): clear the schedule of every approved, unposted reel and place them all again (lib/reshuffle.ts,
+// deterministic). The button first shows the whole new plan and what is kept; nothing changes until the owner confirms.
+function ReshuffleButton({ reels, pubs, obs, tests }: { reels: Reel[]; pubs: Publication[]; obs: ObsSet; tests: TestQueue[] }) {
+  const conn = useConnections(), qc = useQueryClient();
+  const [plan, setPlan] = useState<Reshuffle | null>(null);
+  const [st, setSt] = useState<{ busy?: string; msg?: string; errs?: string[] }>({});
+  const p = conn.data?.providers ?? {};
+  const on = { instagram: !!p.instagram?.connected, youtube: !!p.youtube?.connected, facebook: !!p.facebook?.connected };
+  const LBL: Record<Main, string> = { instagram: "Instagram", youtube: "YouTube", facebook: "Facebook" };
+  const open = () => { setSt({}); setPlan(reshufflePlan(reels, pubs, obs, tests, on)); };
+  const run = async () => {
+    if (!plan) return;
+    const errs: string[] = []; let n = 0;
+    // 1. clear (per reel, only the platforms that were scheduled)
+    setSt({ busy: "Clearing the old schedule…" });
+    const byReel = new Map<string, string[]>();
+    for (const x of plan.clear) byReel.set(x.reel_id, [...(byReel.get(x.reel_id) ?? []), x.platform]);
+    for (const [reel_id, platforms] of byReel) { try { await studio("unschedule", { reel_id, platforms }); } catch (e) { errs.push(`clear: ${(e as Error).message}`); } }
+    // 2. schedule the new plan, one post at a time
+    for (const x of plan.plan) for (const q of x.posts) {
+      setSt({ busy: `Scheduling ${x.reel.code} ${LBL[q.platform]}…` });
+      try {
+        const r = await studio<{ results: Record<string, { ok: boolean; error?: string }> }>("schedule", { reel_id: x.reel.id, platforms: [q.platform], at: q.at.toISOString(), options: slotOptions(q.platform, x.day, q, obs) });
+        for (const [k, v] of Object.entries(r.results)) v.ok ? n++ : errs.push(`${x.reel.code} ${k}: ${v.error}`);
+      } catch (e) { errs.push(`${x.reel.code} ${LBL[q.platform]}: ${(e as Error).message}`); }
+    }
+    qc.invalidateQueries({ queryKey: ["pubs"] });
+    setPlan(null);
+    setSt({ msg: `Re-shuffled: ${n} post${n === 1 ? "" : "s"} scheduled for ${plan.plan.filter((x) => x.posts.length).length} reels.${errs.length ? " Some failed (below): those reels are unscheduled, so Autopilot or Auto-fill can place them." : ""}`, errs });
+  };
+  const fmtT = (d: Date) => d.toLocaleTimeString("en-IN", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+  return (
+    <li className="mb-3 grid gap-2 rounded-2xl border border-parchment-deep bg-white/80 p-4 text-sm dark:border-night-700 dark:bg-night-900">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <b className="flex items-center gap-2"><Shuffle size={16} /> Re-shuffle the whole schedule</b>
+        <Button size="sm" disabled={!!st.busy || conn.isLoading} onClick={open}><Shuffle size={14} /> Re-shuffle…</Button>
+      </div>
+      <p className="text-ink-soft dark:text-parchment/60">Clears the scheduled posts of every approved reel that isn't posted yet and places them all again: festival and weekday fit, ★★★ reels on weekends, part 2 the day after part 1, one reel a day, each platform at its best hour. Same data, same plan. You see the new plan first.</p>
+      {st.busy && <p className="font-semibold">{st.busy}</p>}
+      {st.msg && <p className="text-emerald-700 dark:text-emerald-300">{st.msg}</p>}
+      {st.errs?.map((e) => <p key={e} className="text-vermilion">{e}</p>)}
+      {plan && (
+        <div role="dialog" aria-modal="true" aria-labelledby="reshuffle-title" className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" onClick={() => !st.busy && setPlan(null)}>
+          <div className="grid max-h-[90vh] w-full max-w-2xl gap-3 overflow-y-auto rounded-2xl bg-parchment p-5 text-ink shadow-xl dark:bg-night-900 dark:text-parchment" onClick={(e) => e.stopPropagation()}>
+            <h2 id="reshuffle-title" className="font-display text-xl font-extrabold">Re-shuffle the schedule?</h2>
+            <p>This <b>clears {plan.clear.length} scheduled post{plan.clear.length === 1 ? "" : "s"}</b> and schedules <b>{plan.plan.filter((x) => x.posts.length).length} reels</b> again as below. India time.</p>
+            <ol className="grid gap-1.5">
+              {plan.plan.map((x) => (
+                <li key={x.reel.id} className="rounded-lg border border-parchment-deep px-3 py-2 dark:border-night-700">
+                  <div className="flex flex-wrap items-baseline gap-x-2"><b>{dayName(x.day)}</b><span className="font-mono text-gold-deep dark:text-gold">{x.reel.code}</span><span className="truncate">{x.reel.title}</span></div>
+                  <div className="text-xs">{x.locked ? "Kept: posts within the hour" : x.posts.map((q) => `${LBL[q.platform]} ${fmtT(q.at)}${q.test ? " (test hour)" : ""}`).join(" · ") || "No connected platform"}</div>
+                  {x.why.length > 0 && <div className="text-xs text-ink-soft dark:text-parchment/60">{x.why.join("; ")}</div>}
+                </li>
+              ))}
+            </ol>
+            {plan.kept.length > 0 && <p className="text-xs text-ink-soft dark:text-parchment/60"><b>Kept as they are:</b> {plan.kept.map((k) => `${k.code} ${k.reason}`).join("; ")}.</p>}
+            {plan.skipped.length > 0 && <p className="text-xs text-ink-soft dark:text-parchment/60"><b>Not placed:</b> {plan.skipped.map((k) => `${k.code} (${k.reason})`).join("; ")}.</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button size="sm" variant="ghost" disabled={!!st.busy} onClick={() => setPlan(null)}>Cancel</Button>
+              <Button size="sm" variant="danger" disabled={!!st.busy || !plan.plan.length} onClick={run}><Shuffle size={14} /> {st.busy ?? "Yes, clear and re-shuffle"}</Button>
+            </div>
+          </div>
+        </div>
+      )}
     </li>
   );
 }

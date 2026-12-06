@@ -184,8 +184,9 @@ export interface Slot { reel: Reel; day: number; fixed?: Date; why: string[] }
 // tests: series.json → experiments.<name>.post_queue lists reels that go first, one a day, in that exact order (A/B tests need them
 // back to back so their numbers are comparable); they skip the scoring below.
 export interface TestQueue { name: string; codes: string[]; label: (code: string) => string }
-export function planDays(queue: Reel[], firstDay: number, fixedFor: (r: Reel) => Date | null, tests: TestQueue[] = []): Slot[] {
-  const fixed: Slot[] = [], left: Reel[] = [], taken = new Set<number>();
+// blocked: extra days that already have a post (a long-form Sunday, a reel posted that day); no reel is planned on them
+export function planDays(queue: Reel[], firstDay: number, fixedFor: (r: Reel) => Date | null, tests: TestQueue[] = [], blocked: Iterable<number> = []): Slot[] {
+  const fixed: Slot[] = [], left: Reel[] = [], taken = new Set<number>(blocked);
   for (const r of queue) { const f = fixedFor(r); if (f) { const d = istParts(f).day; fixed.push({ reel: r, day: d, fixed: f, why: ["Scheduled"] }); taken.add(d); } else left.push(r); }
   const testSlots: Slot[] = []; let td = firstDay;
   for (const tq of tests) for (const code of tq.codes) {
