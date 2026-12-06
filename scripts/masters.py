@@ -14,7 +14,7 @@ out = os.path.join(REELS, code, "out")
 SPEC = {"master_instagram": ("INSTAGRAM", "1080×1920 · H.264 High CRF 12 · AAC 320k · Instagram & Facebook"),
         "master_youtube": ("YOUTUBE", "2160×3840 (4K) · H.264 High CRF 14 · AAC 384k · YouTube")}
 def rest(method, q, body=None, prefer="return=minimal"):
-    r = urllib.request.Request(SB + q, json.dumps(body).encode() if body is not None else None, {"apikey": "proxy-injected", "Content-Type": "application/json", "Prefer": prefer}, method=method)
+    r = urllib.request.Request(SB + q, json.dumps(body).encode() if body is not None else None, {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected"), "Content-Type": "application/json", "Prefer": prefer}, method=method)
     b = urllib.request.urlopen(r, timeout=60).read(); return json.loads(b) if b else None
 reel = rest("GET", f"reels?select=id&series_id=eq.{SID}&code=eq.{code}", prefer="return=representation")[0]
 api = HfApi()

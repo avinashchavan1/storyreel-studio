@@ -5,7 +5,7 @@
    Files <= 50 MB go to Supabase Storage (bucket reel-media); bigger masters go to GitHub Releases (scripts/release.py)."""
 import hashlib, json, mimetypes, os, sys, urllib.request, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import C, SID, SUPA, STUDIO, SER, REELS, HF_MASTERS, HANDLES
-BASE = SUPA; H = {"apikey": "proxy-injected"}
+BASE = SUPA; H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected")}
 code, kind, path = sys.argv[1], sys.argv[2], sys.argv[3]; spec = sys.argv[4] if len(sys.argv) > 4 else None
 if kind == "preview" and os.path.getsize(path) > 50 * 1024 * 1024:   # long reels (~125 s+): the review copy is re-encoded to fit Storage
     import subprocess; web = path[:-4] + "_web.mp4"
@@ -28,4 +28,12 @@ if kind in ("preview", "final", "poster", "thumbnail") and reel.get("stage") == 
     print(f"{code}: was approved; the {kind} changed, so it is back in REVIEW")
 rest("DELETE", f"files?reel_id=eq.{reel['id']}&kind=eq.{kind}&store=eq.supabase&path=eq.{urllib.parse.quote(key)}", prefer="return=minimal")
 rest("POST", "files", [{"reel_id": reel["id"], "series_id": SID, "kind": kind, "store": "supabase", "path": key, "bytes": size, "spec": spec, "sha256": sha}], "return=minimal")
+# one preview / cover / poster per reel (owner, Dec 6 2026: old AI-video previews stayed beside the new ones): drop the older rows and their files
+if kind in ("preview", "thumbnail", "poster"):
+    for o in rest("GET", f"files?select=id,path,store&reel_id=eq.{reel['id']}&kind=eq.{kind}") or []:
+        if o["path"] == key: continue
+        if o.get("store") == "supabase":
+            try: urllib.request.urlopen(urllib.request.Request(f"{BASE}/storage/v1/object/reel-media", json.dumps({"prefixes": [o["path"]]}).encode(), {**H, "Content-Type": "application/json"}, method="DELETE"), timeout=60)
+            except Exception as e: print("old file not removed from Storage:", o["path"], e)
+        rest("DELETE", f"files?id=eq.{o['id']}", prefer="return=minimal"); print("removed older", kind, o["path"])
 print("recorded", code, kind, key, f"{size / 1e6:.1f} MB")

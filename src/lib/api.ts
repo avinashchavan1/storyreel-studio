@@ -25,7 +25,7 @@ export const useClaims = (reelId?: string) =>
 export const useFiles = (reelId?: string) =>
   useQuery({ enabled: !!reelId, queryKey: ["files", reelId], queryFn: () => must<FileRow[]>(supabase.from("files").select("*").eq("reel_id", reelId!).order("created_at")) });
 
-export const useAllFiles = () => useQuery({ queryKey: ["files"], queryFn: () => must<FileRow[]>(supabase.from("files").select("*")) });
+export const useAllFiles = () => useQuery({ queryKey: ["files"], queryFn: () => must<FileRow[]>(supabase.from("files").select("*").order("created_at")) });   // oldest first, so per-reel maps keep the newest
 
 export const usePublications = (reelId?: string) =>
   useQuery({ queryKey: ["pubs", reelId ?? "all"], refetchInterval: 60e3, queryFn: () => must<Publication[]>(reelId ? supabase.from("publications").select("*").eq("reel_id", reelId) : supabase.from("publications").select("*")) });

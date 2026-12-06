@@ -25,6 +25,7 @@ import json, os, re, shutil, subprocess, sys, time
 CHN = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "channel.json"), encoding="utf-8"))   # the channel (repo root)
 LANG = {"hi": "Hindi", "en": "English", "mr": "Marathi", "ta": "Tamil", "te": "Telugu", "bn": "Bengali", "gu": "Gujarati", "kn": "Kannada", "ml": "Malayalam"}.get(CHN["language"]["narration"], CHN["language"]["narration"])
 HERE = os.path.dirname(os.path.abspath(__file__)); PY = os.path.join(HERE, "engine", "py"); JS = os.path.join(HERE, "engine", "js")
+sys.path.insert(0, PY); import localenv  # noqa: E402  keys from .env.local off the cloud
 CBPY = os.path.join(HERE, "engine", "models", "cbenv", "bin", "python")
 
 def run(args, reel, **kw):
@@ -329,7 +330,14 @@ def master(reel, short=False):
     open(f"{tmp}/list_youtube.txt", "w").write("".join(f"file '{os.path.basename(n)}'\n" for n in yt_names))
     yt_mix = os.path.join(reel, "audio", f"mix{sfx}_youtube.wav")
     if not os.path.exists(yt_mix): print(f"⚠ no audio/mix{sfx}_youtube.wav (no YouTube CTA takes): the YouTube master says 'follow' in the narration"); yt_mix = os.path.join(reel, "audio", f"mix{sfx}.wav")
-    src = ["-f", "concat", "-safe", "0", "-i", f"{tmp}/list.txt", "-i", os.path.join(reel, "audio", f"mix{sfx}.wav"), "-map", "0:v", "-map", "1:a"]
+    mix_ig = os.path.join(reel, "audio", f"mix{sfx}.wav")
+    evs = [e for n in ig_names if os.path.exists(n + ".events.json") for e in json.load(open(n + ".events.json"))]   # LOOK v6/v7: the picture's sounds (steps, roar, cuts, thunder...)
+    if evs and os.environ.get("FOLEY", "1") != "0":   # mixed into both masters by scripts/foley.py (FOLEY=0 to skip)
+        evf = f"{out}/{rid}_{'SHORT' if short else 'MASTER'}.events.json"; json.dump(evs, open(evf, "w"))
+        fol = os.path.join(os.path.dirname(HERE), "scripts", "foley.py")
+        for a_, b_ in ((mix_ig, f"{tmp}/mix_fx.wav"), (yt_mix, f"{tmp}/mix_fx_youtube.wav")): subprocess.run([sys.executable, fol, os.path.abspath(reel), evf, a_, b_], check=True)
+        mix_ig, yt_mix = f"{tmp}/mix_fx.wav", f"{tmp}/mix_fx_youtube.wav"
+    src = ["-f", "concat", "-safe", "0", "-i", f"{tmp}/list.txt", "-i", mix_ig, "-map", "0:v", "-map", "1:a"]
     src_yt = ["-f", "concat", "-safe", "0", "-i", f"{tmp}/list_youtube.txt", "-i", yt_mix, "-map", "0:v", "-map", "1:a"]
     tags = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart", "-shortest"]
     lim = ["-af", "alimiter=limit=0.80:attack=3:release=60:level=disabled", "-ar", "48000", "-ac", "2", "-c:a", "aac"]

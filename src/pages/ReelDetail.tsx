@@ -24,9 +24,10 @@ export default function ReelDetail() {
   if (reel.isLoading) return <Spinner label="Loading the reel…" />;
   if (reel.error || !reel.data) return <ErrorNote error={reel.error ?? "Reel not found"} />;
   const r = reel.data;
-  const preview = files.data?.find((f) => f.kind === "preview");
-  const cover = files.data?.find((f) => f.kind === "thumbnail");
-  const poster = cover ?? files.data?.find((f) => f.kind === "poster");
+  const latest = (kind: string) => [...(files.data ?? [])].reverse().find((f) => f.kind === kind);   // files come oldest first: show the newest upload
+  const preview = latest("preview");
+  const cover = latest("thumbnail");
+  const poster = cover ?? latest("poster");
   const produced = !["idea", "researching"].includes(r.stage) && !!r.script;
 
   return (
@@ -175,7 +176,7 @@ function PublishTab({ r, files }: { r: Reel; files: FileRow[] }) {
       )}
       {placed && <SlotNote res={placed} r={r} onUndo={() => setPlaced(null)} />}
       <PostEverywhere r={r} pubs={pubs.data ?? []} files={files} auto={canAuto} />
-      {(pubs.data ?? []).some((p) => p.state === "posted") && <StoryKit r={r} cover={files.find((f) => f.kind === "thumbnail")} />}
+      {(pubs.data ?? []).some((p) => p.state === "posted") && <StoryKit r={r} cover={[...files].reverse().find((f) => f.kind === "thumbnail")} />}
       <div className="grid gap-4 xl:grid-cols-3">
         {PLATFORMS.map((pl) => <Lane key={pl.key} r={r} platform={pl} pub={pubs.data?.find((x) => x.platform === pl.key)} master={masters[pl.master]}
           auto={!!canAuto[pl.key]} job={jobs.data?.find((j) => j.platform === pl.key)} providers={p} />)}

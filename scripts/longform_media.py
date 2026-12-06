@@ -6,7 +6,7 @@ Reads studio/series/<id>/reels/<code>/out/: <code>_final.mp4 (re-encoded to a <=
 The 4K master itself goes to the masters repo (scripts/masters.py or the HF masters upload), not to Storage."""
 import json, os, subprocess, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import SID, SUPA, STUDIO
-code = sys.argv[1]; OUT = os.path.join(STUDIO, "series", SID, "reels", code, "out"); H = {"apikey": "proxy-injected"}
+code = sys.argv[1]; OUT = os.path.join(STUDIO, "series", SID, "reels", code, "out"); H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected")}
 def up(local, name, ctype):
     key = f"{SID}/{code}/{name}"
     rq = urllib.request.Request(f"{SUPA}/storage/v1/object/reel-media/{key}", open(local, "rb").read(), {**H, "Content-Type": ctype, "x-upsert": "true"}, method="POST")

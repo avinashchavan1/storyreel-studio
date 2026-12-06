@@ -30,6 +30,7 @@ function fire(ctx, cx, base, w, h, t, seed, n, a = 1) {
       tongue(ctx, px, base, w / n * 1.7 * ws + 12, hh, noise1(t * 3.5 + i * 2.2 + li) * w * 0.14, col, a * 0.95);
     }
   });
+  if (typeof VX === 'function' && VX('smoke')) smokeColumn(ctx, cx, base - h * 0.9, w, t, seed, a);   // v7: smoke rising off the fire
 }
 function embers(ctx, t, seed, n, cx, base, spread, a = 1) {
   for (let i = 0; i < n; i++) { const h1 = hash(seed + i * 1.9), h2 = hash(seed + i * 4.1), life = (t * (0.35 + h2 * 0.5) + h1 * 5) % 1, x = cx + (h1 - 0.5) * spread * 2 + Math.sin(t * 3 + i) * 40 * life, y = base - life * (700 + h2 * 700); dab(ctx, x, y, 3 + h2 * 4, 3 + h2 * 4, 0, life < 0.4 ? '#ffe08a' : '#ff6a2a', (1 - life) * a); }
@@ -125,7 +126,8 @@ function chariot(c, x, y, s, face = 1, col = '#8a5a2a', flag = '#c41e1e') {
   c.lineWidth = 0.07; c.strokeStyle = '#4a2e1a'; c.beginPath(); c.arc(-0.3, -0.1, 0.42, 0, TAU); c.stroke();
   for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; stroke(c, -0.3, -0.1, -0.3 + Math.cos(a) * 0.4, -0.1 + Math.sin(a) * 0.4, 0.03, '#6a4428', 1); }
   dab(c, -0.3, -0.1, 0.07, 0.07, 0, '#e6b450'); stroke(c, -0.9, -0.55, -1.0, -1.9, 0.03, '#5a3a24', 1);
-  blob(c, [[-1.0, -1.9], [-0.5, -1.8], [-0.62, -1.68], [-0.5, -1.55], [-1.0, -1.6]], flag, 1, 0.2);
+  const fl = typeof LK !== 'undefined' && LK && LK.live ? (0.6 + 0.6 * WIND(NOW_T)) * 0.05 : 0, wv = (x0, k) => fl * (x0 + 1.0) * 2 * Math.sin(NOW_T * 7 - x0 * 7 + k);   // LOOK: the flag flutters
+  blob(c, [[-1.0, -1.9], [-0.5, -1.8 + wv(-0.5, 0)], [-0.62, -1.68 + wv(-0.62, 0.6)], [-0.5, -1.55 + wv(-0.5, 1.2)], [-1.0, -1.6]], flag, 1, 0.2);
   c.restore();
 }
 
