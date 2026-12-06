@@ -8,6 +8,7 @@
   import  -> converts audio/narrator/sXX_i_tK.mp3 into audio/cb/sXX_i_tK.wav for the take picker.
   chars   -> character count (ElevenLabs bills per character)."""
 import os, sys, json, subprocess, urllib.request
+import localenv  # noqa: E402,F401  keys from .env.local off the cloud (same folder)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reel import *
 

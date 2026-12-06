@@ -138,7 +138,7 @@ def compose(style, secs=150):
     import urllib.request
     ser = json.load(open(os.path.join(SER, "series.json"), encoding="utf-8")); prompt = (ser.get("score_styles") or {})[style]
     body = json.dumps({"prompt": prompt, "music_length_ms": int(secs * 1000), "model_id": "music_v1", "force_instrumental": True}).encode()
-    rq = urllib.request.Request("https://api.elevenlabs.io/v1/music?output_format=mp3_44100_192", body, {"xi-api-key": "proxy-injected", "Content-Type": "application/json"})
+    rq = urllib.request.Request("https://api.elevenlabs.io/v1/music?output_format=mp3_44100_192", body, {"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "proxy-injected"), "Content-Type": "application/json"})
     tmp = os.path.join(LIB, f"_new_{style}.mp3"); os.makedirs(LIB, exist_ok=True); open(tmp, "wb").write(urllib.request.urlopen(rq, timeout=900).read())
     n = 1 + sum(1 for t in load()["tracks"] if t["style"] == style)
     add(style, f"{style}_{n:02d}", tmp, note=f"composed for the library ({secs} s)"); os.remove(tmp)
