@@ -5,6 +5,7 @@ series.json → score_style (e.g. 'symphonic, no harsh hits') is appended to eve
 Then listen/inspect, copy the chosen take to <reel>/audio/score.mp3 and set score.take in script.json.
 API key is injected by the environment proxy (placeholder 'proxy-injected')."""
 import re, json, os, sys, urllib.request
+import localenv  # noqa: E402,F401  keys from .env.local off the cloud (same folder)
 reel = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 2
 s = json.load(open(os.path.join(reel, "src", "script.json"), encoding="utf-8"))["score"]
 ser = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(reel))), "series.json")
@@ -18,5 +19,5 @@ out = os.path.join(reel, "audio", "score_takes"); os.makedirs(out, exist_ok=True
 for k in range(1, n + 1):
     rq = urllib.request.Request("https://api.elevenlabs.io/v1/music?output_format=mp3_44100_192",
                                 json.dumps({"prompt": prompt, "music_length_ms": ms, "model_id": "music_v1", "force_instrumental": True}).encode(),
-                                {"xi-api-key": "proxy-injected", "Content-Type": "application/json"})
+                                {"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "proxy-injected"), "Content-Type": "application/json"})
     data = urllib.request.urlopen(rq, timeout=600).read(); open(os.path.join(out, f"take{k}.mp3"), "wb").write(data); print("take", k, "ok", flush=True)

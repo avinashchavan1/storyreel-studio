@@ -25,6 +25,7 @@ import json, os, re, shutil, subprocess, sys, time
 CHN = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "channel.json"), encoding="utf-8"))   # the channel (repo root)
 LANG = {"hi": "Hindi", "en": "English", "mr": "Marathi", "ta": "Tamil", "te": "Telugu", "bn": "Bengali", "gu": "Gujarati", "kn": "Kannada", "ml": "Malayalam"}.get(CHN["language"]["narration"], CHN["language"]["narration"])
 HERE = os.path.dirname(os.path.abspath(__file__)); PY = os.path.join(HERE, "engine", "py"); JS = os.path.join(HERE, "engine", "js")
+sys.path.insert(0, PY); import localenv  # noqa: E402  keys from .env.local off the cloud
 CBPY = os.path.join(HERE, "engine", "models", "cbenv", "bin", "python")
 
 def run(args, reel, **kw):

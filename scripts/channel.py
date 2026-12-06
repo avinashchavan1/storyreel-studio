@@ -4,6 +4,8 @@ series a script works on is found from the reel code on its command line (or the
 channel's main series (channel.json → series.id). Other series override the main one's name/book in series.json → "channel_series"."""
 import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+sys.path.insert(0, os.path.join(ROOT, "studio", "engine", "py")); import localenv  # noqa: E402  keys from .env.local off the cloud
 C = json.load(open(os.path.join(ROOT, "channel.json"), encoding="utf-8"))
 STUDIO = os.path.join(ROOT, "studio")
 MAIN_SID = C["series"]["id"]

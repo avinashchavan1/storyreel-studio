@@ -11,7 +11,7 @@ Refs in the bank are leads: every claim is still read in the text before a scrip
 import glob, json, os, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import C, SUPA, STUDIO
 W = {"surprise": 25, "fame": 20, "emotion": 15, "proof": 15, "festival": 10, "fit": 15}
-H = {"apikey": "proxy-injected", "Content-Type": "application/json"}
+H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected"), "Content-Type": "application/json"}
 
 def score(parts): return round(sum(W[k] * max(0, min(5, parts.get(k, 0))) / 5 for k in W))
 def rest(method, q, body=None, prefer="return=minimal"):
