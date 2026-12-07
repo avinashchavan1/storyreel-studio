@@ -97,6 +97,39 @@ def pauses(x, sr, n):
             a = -1
     runs.sort(key=lambda r: -(r[1] - r[0])); return [0.0] + [r[1] / sr for r in sorted(runs[: n - 1])]
 
+def word_times(x, sr, txt):
+    """Word-exact timing (vox kit VOX.word, captions): when each word of the SCRIPT line is spoken in the FINAL processed audio.
+    ASR word timestamps on the finished track, then the script's characters are aligned to the heard characters, so every
+    script word gets the start of the heard word it matches (interpolated where the ASR misheard). Returns [{w, t, e}] (s from vStart)."""
+    wn = lambda q: re.sub(r"[^a-z0-9\u0900-\u097f]", "", q.lower()).replace("\u093c", "")
+    a = np.interp(np.arange(0, len(x), sr / 16000), np.arange(len(x)), x).astype(np.float32)
+    segs, _ = asr.transcribe(a, language="hi", beam_size=5, word_timestamps=True)
+    hw = [w for sg in segs for w in (sg.words or []) if wn(w.word)]
+    sw = [w for w in re.split(r"\s+", txt.strip()) if wn(w)]
+    if not hw or not sw: return []
+    hc, ht = "", []
+    for w in hw:
+        n = wn(w.word); L = max(1, len(n)); hc += n; ht += [w.start + (w.end - w.start) * j / L for j in range(len(n))]
+    sc, own = "", []
+    for k, w in enumerate(sw): n = wn(w); sc += n; own += [k] * len(n)
+    m = [None] * len(sc)
+    for b in difflib.SequenceMatcher(None, sc, hc, autojunk=False).get_matching_blocks():
+        for j in range(b.size): m[b.a + j] = ht[b.b + j]
+    known = [(i, t) for i, t in enumerate(m) if t is not None]
+    if not known: return []
+    if known[0][0] > 0: known.insert(0, (-1, hw[0].start))                      # words before the first match spread from the first heard word
+    if known[-1][0] < len(sc) - 1: known.append((len(sc), hw[-1].end))
+    def at(i):   # time of script char i: matched, else interpolated between matched neighbours
+        if m[i] is not None: return m[i]
+        lo = max((k for k in known if k[0] < i), default=None, key=lambda k: k[0]); hi = min((k for k in known if k[0] > i), default=None, key=lambda k: k[0])
+        if lo is not None and hi is not None: return lo[1] + (hi[1] - lo[1]) * (i - lo[0]) / (hi[0] - lo[0])
+        return (lo or hi)[1]
+    out, i = [], 0
+    for k, w in enumerate(sw):
+        n = len(wn(w)); t0 = at(i); t1 = at(i + n - 1) + 0.08; out.append({"w": w, "t": round(t0, 3), "e": round(max(t1, t0 + 0.05), 3)}); i += n
+    for k in range(1, len(out)): out[k]["t"] = max(out[k]["t"], out[k - 1]["t"])   # never backwards
+    return out
+
 def voice_track(sid, s, ulist, var=""):
     """Pick + finish the takes of one shot (var "y" = the YouTube call-to-action takes s<ID>y_*). Returns (timeline fields, speech length)."""
     if not ulist: return {}, 0.0
@@ -155,6 +188,9 @@ def voice_track(sid, s, ulist, var=""):
     hop = sr // FPS; rms = np.array([np.sqrt((x[j:j + hop] ** 2).mean()) for j in range(0, len(x), hop)]); rms = np.clip(rms / (np.percentile(rms, 95) + 1e-6), 0, 1)
     out = {"env": [round(float(v), 3) for v in rms], "sent": [round(q * stretch, 3) for q in starts]}
     write_wav(proc, x, sr); out.update(audio=f"audio/proc/s{sid:02d}{var}.wav", audioLen=round(len(x) / sr, 3))
+    if not var:
+        try: out["words"] = word_times(x, sr, " ".join(u[0] for u in ulist))
+        except Exception as e: log.append(f"s{sid:02d}: word timing skipped ({e})")
     return out, speech
 
 timeline = {"fps": FPS, "shots": []}; t = 0.0; log = []

@@ -7,7 +7,7 @@
              secret for api.elevenlabs.io injected by the environment proxy). Skips files that exist.
   import  -> converts audio/narrator/sXX_i_tK.mp3 into audio/cb/sXX_i_tK.wav for the take picker.
   chars   -> character count (ElevenLabs bills per character)."""
-import os, sys, json, subprocess, urllib.request
+import os, sys, json, base64, subprocess, urllib.request, urllib.error
 import localenv  # noqa: E402,F401  keys from .env.local off the cloud (same folder)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reel import *
@@ -48,9 +48,16 @@ elif cmd == "api":
             req = {"text": say, "model_id": c["model"], "language_code": c.get("language", "hi")}
             if c.get("voice_settings"): req["voice_settings"] = c["voice_settings"]          # cast.json → voice_settings (e.g. stability) when the owner picked one
             body = json.dumps(req).encode()
-            rq = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{c['voice_id']}?output_format=mp3_44100_128", body,
-                                        {"xi-api-key": key, "Content-Type": "application/json"})
-            data = urllib.request.urlopen(rq, timeout=120).read(); open(p, "wb").write(data); print("saved", p, flush=True)   # fetch first: a refused request must not leave an empty file
+            hdr = {"xi-api-key": key, "Content-Type": "application/json"}
+            try:   # same credits, plus ElevenLabs' own character timing, saved beside the take (sXX_i_tK.align.json)
+                rq = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{c['voice_id']}/with-timestamps?output_format=mp3_44100_128", body, hdr)
+                js = json.loads(urllib.request.urlopen(rq, timeout=120).read()); data = base64.b64decode(js["audio_base64"])
+                json.dump(js.get("alignment") or {}, open(p[:-4] + ".align.json", "w"), ensure_ascii=False)
+            except (KeyError, ValueError, urllib.error.HTTPError) as e:
+                if isinstance(e, urllib.error.HTTPError) and e.code in (401, 402, 429): raise
+                rq = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{c['voice_id']}?output_format=mp3_44100_128", body, hdr)
+                data = urllib.request.urlopen(rq, timeout=120).read()
+            open(p, "wb").write(data); print("saved", p, flush=True)   # fetch first: a refused request must not leave an empty file
 elif cmd == "import":
     n = 0
     for f in sorted(os.listdir(os.path.join(AUD, "narrator"))):
