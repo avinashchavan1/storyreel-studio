@@ -26,7 +26,7 @@ const VOX = (() => {
   // word-exact cue: the absolute time the narrator starts saying `text` (a word of the script line, as written) in shot `id`, k-th time;
   // from timeline words (build_voice.py aligns the script to the finished track); fallback: the shot's first sentence start
   function word(id, text, k = 1, off = 0) {
-    const s = SHOT(id); const W_ = (s.words || []).filter(w => w.w.replace(/[^\p{L}\p{N}]/gu, '') === text.replace(/[^\p{L}\p{N}]/gu, ''));
+    const s = SHOT(id); const W_ = (s.words || []).filter(w => w.w.replace(/[^\p{L}\p{M}\p{N}]/gu, '') === text.replace(/[^\p{L}\p{M}\p{N}]/gu, ''));
     return W_.length >= k ? s.vStart + W_[k - 1].t + off : SENT(id, 1, off);
   }
   const beats = () => BT || (BT = Object.assign({ st: TL.shots.map(s => s.start), end: TL.shots[TL.shots.length - 1].start + TL.shots[TL.shots.length - 1].dur }, CFG.beats ? CFG.beats(TL) : {}));
@@ -402,7 +402,7 @@ const VOX = (() => {
       c.font = '900 120px Playfair'; c.fillStyle = C.INK; c.fillText(title, 0, -40); c.font = '800 46px Montserrat'; c.letterSpacing = '12px'; c.fillStyle = C.TERRA2; c.fillText(sub, 0, 40);
       c.letterSpacing = '0px'; c.font = 'italic 600 42px PlayfairI, Playfair'; c.fillStyle = C.INK; c.fillText(line, 0, 150); c.restore(); }
     const cta = (typeof CTA !== 'undefined' && CTA.button) || 'FOLLOW', b = pop(T, t0 + 0.6, 0.4), pulse = 1 + Math.sin(T * 5) * 0.03;
-    buddy(c, 540, y + 1150, 0.9, T, { pose: 'hold', at: t0 + 0.5, look: [540, y + 700], seed: 4 });
+    buddy(c, 540, y + 1150, 0.9, T, { pose: T < t0 + 2.2 ? 'hold' : 'cheer', at: t0 + 0.5, look: [540, y + 700], seed: 4 });   // holds the CTA up, then cheers (end card never sits still)
     strip(c, cta, 540, y + 1010 + Math.sin(stp(T) * 3.1 + 4) * 5, { s: b * pulse, col: C.TERRA, ink: C.PAPER, font: '900 64px Montserrat', ls: '6px', rot: -0.03, padX: 60, padY: 28 });
     const hl = (typeof CTA !== 'undefined' && CTA.handles_line) || (typeof SERIES !== 'undefined' && SERIES.handles_line); if (hl) [].concat(hl).forEach((l, i) => credit(c, l, 540, y + 1330 + i * 38, inn(T, t0 + 1.1)));
   }
