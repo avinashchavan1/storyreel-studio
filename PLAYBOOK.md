@@ -135,3 +135,14 @@ Each rule has a mechanism in the engine; keep both.
     hook 2, reveal shots 2, śloka/proof 3); `narration api` follows it (`api N` forces N). Music: a LIBRARY, composed once per style
     (`scripts/music_lib.py compose <style>`), fitted to each reel (`music_lib.py use <ID> [style]`: least-used track that is long enough,
     faded at the end, or extended by a crossfaded repeat; 0 credits). Compose a reel-specific score only when the owner asks for one.
+44. **The Vox kit (cut-paper explainer look).** `studio/engine/art/vox.js` (loaded for every reel, everything under `VOX.*`) draws ONE
+    continuous paper world: a reel's shots.js is `const SHOTS = VOX.reel({ photos, beats, stations, focus, punches, sounds, blocks, near,
+    hook, loop, cover }); function buildScenes() { return VOX.load(); }` and one station function per shot (world y `VOX.SY(i)`); the camera
+    glides between stations and never cuts. Pieces land in 12 fps steps (`VOX.pop`), type is set inside the world (`head`, `strip`,
+    `marker`), real photos are taped prints (`VOX.print`: Ken Burns, `style: 'torn'`, `news: true` newsprint, `lift: { poly }` lifts the
+    subject off its photo), devices: `chart`, `split` (before/after), `mapDraw` (any national map must follow that country's official
+    boundary, else don't draw one), `buddy` (googly-eyes mascot: peek, point, hold, cheer, shock, wave). `hook: { tear: true, print }` opens
+    on a paper sheet that tears; `loop: true` closes it on the last frame. Cue art on a WORD, not a guess: `build_voice.py` aligns each
+    script word to the finished track (`timeline.json → shots[].words`, also used by the captions) and `VOX.word(shot, 'word')` returns
+    its time. Sounds (paper, marker, stamp, riffle, scribble, glide, hit, riser, sting, rip…) go to `scripts/foley.py` for the masters;
+    real one-shots in `scripts/foley_samples/<type>_*.wav` replace the synth. Cover: `thumbnail: { plain: true }` + `cover(c)`.

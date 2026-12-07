@@ -6,6 +6,8 @@ birds crossing, blessings, the hook's first frame, and anything a shot asks for 
   ambience per set   forest night: crickets + low wind · dawn / hermitage / shore: birdsong + breeze · battlefield: wind + far rumble ·
                      palace / court: lamp crackle + room tone · snow: wind
   one-shots          footsteps, whoosh (whip cut), swish (match cut), shimmer (glow cut, blessing), wings + chirps (birds), rise (hook), roar
+Vox kit sounds: paper, marker, stamp, riffle, scribble, glide, kyaburst, hit, riser, sting, rip, whoosh2, boing, gasp; real recordings in
+scripts/foley_samples/<type>_*.wav replace the synth for that type when present.
 Everything sits under the voice (ducked while the narrator speaks), then the mix is brought back to -14 LUFS. 0 credits."""
 import json, os, subprocess, sys, wave
 import numpy as np
@@ -111,6 +113,36 @@ def riffle(d=2.4, seed=0):
     return out
 def scribble(d=1.2, seed=0):
     t = tt(d); x = bandnoise(d, 1500, 5200, seed) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 7.5 * t))); return x * env(d, 0.05, 0.15)
+# ---- music hits + more paper (vox kit v3, owner Dec 7 2026 "do all"): hit on a reveal / stamp, riser into it, sting, tear, cute reactions ----
+def hit(seed=0):
+    d = 0.9; t = tt(d); sub = np.sin(2 * np.pi * np.cumsum(48 + 60 * np.exp(-t * 14)) / SR) * np.exp(-t * 4.5)
+    snap = bandnoise(d, 1800, 9000, seed) * np.exp(-t * 35) * 0.5; body = bandnoise(d, 150, 900, seed + 1) * np.exp(-t * 12) * 0.4
+    return (sub + snap + body) * np.minimum(1, t / 0.003)
+def sting(seed=0):
+    d = 1.6; t = tt(d); y = np.zeros_like(t)
+    for k, f in enumerate([523.25, 659.25, 783.99, 1046.5]): y += np.sin(2 * np.pi * f * t + k) * np.exp(-t * (2.2 + k * 0.4)) / (1 + 0.3 * k)
+    h = hit(seed); y = 0.55 * y * np.minimum(1, t / 0.01); y[: len(h)] += 0.6 * h; return y
+def tear(d=0.55, seed=0):
+    t = tt(d); r = np.random.default_rng(seed); am = np.clip(r.standard_normal(len(t) // 220 + 1).repeat(220)[: len(t)] * 0.6 + 0.7, 0, 1.4)
+    return (bandnoise(d, 700, 7000, seed) * am + 0.4 * bandnoise(d, 150, 700, seed + 1)) * env(d, 0.01, 0.12) * np.linspace(1, 0.6, len(t))
+def boing(seed=0):
+    d = 0.45; t = tt(d); f = 330 + 220 * np.sin(2 * np.pi * 7 * t) * np.exp(-t * 6); return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 7) * 0.7
+def pop_(seed=0):
+    d = 0.12; t = tt(d); f = 900 - 500 * t / d; return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 40)
+
+# ---- real recordings: drop openly licensed one-shots into scripts/foley_samples/<type>_*.wav (48 kHz mono/stereo; credits in CREDITS.tsv there).
+# When a type has recordings, they are used (a different one per event); otherwise the synth above is the fallback.
+SAMP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "foley_samples"); _SAMP = {}
+def sample(ty, seed, fallback):
+    if ty not in _SAMP:
+        fs = sorted(f for f in (os.listdir(SAMP_DIR) if os.path.isdir(SAMP_DIR) else []) if f.startswith(ty + "_") and f.endswith(".wav")); L = []
+        for f in fs:
+            w = wave.open(os.path.join(SAMP_DIR, f)); a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float64).reshape(-1, w.getnchannels()).mean(1) / 32768
+            if w.getframerate() != SR: a = np.interp(np.arange(0, len(a), w.getframerate() / SR), np.arange(len(a)), a)
+            w.close(); L.append(a / (np.abs(a).max() + 1e-9))
+        _SAMP[ty] = L
+    L = _SAMP[ty]; return L[seed % len(L)] if L else fallback()
+
 def main(reel, evf, mix_in, mix_out):
     src = os.path.join(reel, "src"); tl = json.load(open(os.path.join(src, "timeline_short.json" if os.path.exists(os.path.join(src, "timeline_short.json")) else "timeline.json")))
     evs = sorted(json.load(open(evf)), key=lambda e: e["t"])
@@ -145,11 +177,18 @@ def main(reel, evf, mix_in, mix_out):
         elif ty == "bless": place(fx, shimmer(1.8, 1760, int(t) + 3), t, 0.3, 0.2)
         elif ty == "birds": place(fx, wings(int(t)), t + 0.3, 0.25, -0.5); place(fx, chirp(int(t * 7)), t + 0.8, 0.2, 0.5)
         elif ty == "hook": place(fx, boom(), 0.0, 0.55); place(fx, shimmer(1.2, 990, 9), 0.05, 0.18)
-        elif ty == "paper": place(fx, paperslap(int(t * 100)), t, 0.42 * e.get("g", 1), 0.3 * np.sin(t * 3))
-        elif ty == "marker": place(fx, markerswipe(int(t * 100)), t, 0.18)
-        elif ty == "stamp": place(fx, stampthud(int(t * 10)), t, 0.7)
+        elif ty == "paper": place(fx, sample("paper", int(t * 100), lambda: paperslap(int(t * 100))), t, 0.42 * e.get("g", 1), 0.3 * np.sin(t * 3))
+        elif ty == "marker": place(fx, sample("marker", int(t * 100), lambda: markerswipe(int(t * 100))), t, 0.18)
+        elif ty == "stamp": place(fx, sample("stamp", int(t * 10), lambda: stampthud(int(t * 10))), t, 0.7)
         elif ty == "riffle": place(fx, riffle(e.get("d", 2.4), int(t)), t, 0.55)
         elif ty == "scribble": place(fx, scribble(e.get("d", 1.2), int(t * 10)), t, 0.22)
+        elif ty == "hit": place(fx, hit(int(t * 10)), t, 0.55 * e.get("g", 1))
+        elif ty == "riser": place(fx, rise(e.get("d", 0.9), int(t * 10)), t, 0.35 * e.get("g", 1))
+        elif ty == "sting": place(fx, sting(int(t * 10)), t, 0.45 * e.get("g", 1))
+        elif ty == "rip": place(fx, sample("rip", int(t * 10), lambda: tear(0.55, int(t * 10))), t, 0.55)
+        elif ty == "whoosh2": place(fx, whoosh(0.7, 300, 1200, 900, 5000, seed=int(t * 10)), t, 0.4)
+        elif ty == "boing": place(fx, boing(int(t * 10)), t, 0.3)
+        elif ty == "gasp": place(fx, pop_(int(t * 10)), t, 0.35)
         elif ty == "glide": place(fx, whoosh(0.7, 200, 700, 700, 3000, seed=int(t * 10)), t, 0.3)
         elif ty == "kyaburst": place(fx, shimmer(1.4, 990, int(t)), t, 0.3); place(fx, paperslap(7), t, 0.4)
         elif ty == "roar": place(fx, roar(1.8, int(t)), t, 0.65 * e.get("g", 1)); place(fx, boom(1.4), t, 0.5)
