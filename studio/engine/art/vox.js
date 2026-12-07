@@ -315,7 +315,15 @@ const VOX = (() => {
     [-1, 1].forEach(sign => { const off = (1 - k) * H * 0.62 * sign, rot = (1 - k) * 0.12 * sign; c.save(); c.translate(W / 2, H / 2 + off); c.rotate(rot); c.translate(-W / 2, -H / 2);
       shadowCtx(c, 2); c.fillStyle = C.CREAM; c.fill(half(sign)); noShadow(c); c.save(); c.clip(half(sign)); c.globalAlpha = 0.5; c.globalCompositeOperation = 'multiply'; const G = texture(); for (let gx = 0; gx < W; gx += G.width) for (let gy = 0; gy < H; gy += G.height) c.drawImage(G, gx, gy); c.restore();
       c.strokeStyle = C.FIBRE; c.lineWidth = 6; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
-      if (CFG.hook.print) { c.save(); c.clip(half(sign)); CFG.hook.print(c, sign, k); c.restore(); } c.restore(); });
+      c.save(); c.clip(half(sign));
+      if (CFG.hook.claim) { const L = [].concat(CFG.hook.claim), fs = CFG.hook.size || 128; c.textAlign = 'center'; c.textBaseline = 'middle';
+        if (CFG.hook.kicker) { c.font = '800 40px Montserrat'; c.letterSpacing = '8px'; c.fillStyle = C.TERRA2; c.fillText(CFG.hook.kicker, W / 2, H * 0.5 - (L.length / 2) * fs * 1.05 - 70); c.letterSpacing = '0px'; }
+        L.forEach((ln, i) => { c.font = `${i === L.length - 1 ? 'italic ' : ''}800 ${fs}px ${i === L.length - 1 ? 'PlayfairI, Playfair' : 'Playfair'}`; c.fillStyle = C.INK; c.fillText(ln, W / 2, H * 0.5 + (i - (L.length - 1) / 2) * fs * 1.05); });
+        if (CFG.hook.mark !== false) { const wl = Math.min(W - 160, c.measureText(L[L.length - 1]).width); c.globalAlpha = 0.85; c.fillStyle = C.TERRA; c.fillRect(W / 2 - wl / 2, H * 0.5 + ((L.length - 1) / 2) * fs * 1.05 + fs * 0.42, wl, 14); c.globalAlpha = 1; } }
+      if (CFG.hook.print) CFG.hook.print(c, sign, k);
+      c.restore(); c.restore(); });
+    // the mascot pops up over the sheet on frame 1 (shocked by the claim) and drops away as the sheet tears
+    if (CFG.bean !== false && T < 1.0) { const up = 1 - inn(T, 0.45, 0.4); if (up > 0) buddy(c, W - 190, H - 330 + (1 - up) * 420, 0.95, Math.max(T, 0.36), { pose: 'shock', at: 0, look: [W / 2, H * 0.45], seed: 9 }); }
   }
   function world(c, T) {
     const B = beats(), cam = camera(T), prev = camera(T - 1 / FPS), v = Math.hypot(cam.fx - prev.fx, cam.fy - prev.fy) + Math.abs(cam.z - prev.z) * 900;
@@ -379,10 +387,36 @@ const VOX = (() => {
     const lh = 62, yb = bottom - (grp.length - 1) * lh;
     { const bw = Math.max(...grp.map(ln => ctx.measureText(ln.join(' ')).width)) + 56, bh = grp.length * lh + 26; ctx.save(); ctx.globalAlpha = al * 0.78; ctx.fillStyle = C.NAVY2; ctx.translate(FW / 2, yb - 44 + bh / 2 - 13); ctx.rotate(-0.008); ctx.fillRect(-bw / 2, -bh / 2, bw, bh); ctx.restore(); ctx.globalAlpha = al; }
     grp.forEach((ln, k) => { const sp = ctx.measureText(' ').width, ws = ln.map(w => ctx.measureText(w).width), full = ws.reduce((x, y) => x + y, 0) + sp * (ln.length - 1); let x = FW / 2 - full / 2; const y = yb + k * lh;
-      ln.forEach((w, j) => { const on = wi === ci && u >= lead; ctx.textAlign = 'left'; ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3; ctx.fillStyle = C.PAPER; ctx.fillText(w, x, y);
-        ctx.shadowColor = 'transparent'; if (on) { ctx.fillStyle = C.TERRA; ctx.fillRect(x, y + 10, ws[j], 7); } x += ws[j] + sp; wi++; }); });
+      ln.forEach((w, j) => { const on = wi === ci && u >= lead, key = /\d/.test(w) || ((CFG && CFG.capKeys) || []).some(k => w.toLowerCase().replace(/[^\w']/g, '') === k.toLowerCase());
+        ctx.textAlign = 'left'; ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3; ctx.fillStyle = key ? (C.KEY || '#FFC83D') : C.PAPER;
+        ctx.fillText(w, x, on ? y - 4 : y);   // the word being said lifts a little (no size change, so spacing never breaks)
+        ctx.shadowColor = 'transparent'; if (on) { ctx.fillStyle = C.TERRA; ctx.fillRect(x, y + 12, ws[j], 7); } x += ws[j] + sp; wi++; }); });
     ctx.restore();
   }
+
+  // ---------- standard pieces every Vox reel can use ----------
+  // end card: brand card + the mascot holding up the call to action (FOLLOW on Instagram / SUBSCRIBE on YouTube via CTA)
+  function endCard(c, T, y, t0, { title = 'Kya Baat', sub = 'FACTS', line = 'Aise aur facts ke liye' } = {}) {
+    const s = pop(T, t0 + 0.05, 0.45); paper(c, 540, y + 700, 820, 620, C.PAPER, { rot: -0.02, seed: 111, s, lift: 1.4, crease: true });
+    if (s > 0) { c.save(); c.translate(540, y + 700); c.rotate(-0.02); c.scale(s, s); c.textAlign = 'center';
+      c.font = '900 120px Playfair'; c.fillStyle = C.INK; c.fillText(title, 0, -40); c.font = '800 46px Montserrat'; c.letterSpacing = '12px'; c.fillStyle = C.TERRA2; c.fillText(sub, 0, 40);
+      c.letterSpacing = '0px'; c.font = 'italic 600 42px PlayfairI, Playfair'; c.fillStyle = C.INK; c.fillText(line, 0, 150); c.restore(); }
+    const cta = (typeof CTA !== 'undefined' && CTA.button) || 'FOLLOW', b = pop(T, t0 + 0.6, 0.4), pulse = 1 + Math.sin(T * 5) * 0.03;
+    buddy(c, 540, y + 1150, 0.9, T, { pose: 'hold', at: t0 + 0.5, look: [540, y + 700], seed: 4 });
+    strip(c, cta, 540, y + 1010 + Math.sin(stp(T) * 3.1 + 4) * 5, { s: b * pulse, col: C.TERRA, ink: C.PAPER, font: '900 64px Montserrat', ls: '6px', rot: -0.03, padX: 60, padY: 28 });
+    const hl = (typeof CTA !== 'undefined' && CTA.handles_line) || (typeof SERIES !== 'undefined' && SERIES.handles_line); if (hl) [].concat(hl).forEach((l, i) => credit(c, l, 540, y + 1330 + i * 38, inn(T, t0 + 1.1)));
+  }
+  // cover: backdrop + big claim + the mascot reacting + the tag (Instagram grid crop keeps y 300–1600)
+  function coverCard(c, { claim = [], sub = '', art = null, bean = 'shock' } = {}) {
+    backdrop(c, 0); if (art) art(c);
+    const L = [].concat(claim); L.forEach((ln, i) => head(c, ln, 540, 480 + i * 150, { size: 140, italic: i === L.length - 1, col: C.PAPER, rot: -0.03 }));
+    if (L.length) marker(c, 230, 480 + (L.length - 1) * 150 + 25, 620, 30, C.TERRA, 1, 4);
+    if (sub) strip(c, sub, 470, 1500, { col: C.MUSTARD, font: '900 60px Montserrat', ls: '4px', rot: -0.04, padX: 44, padY: 24 });
+    if (bean) buddy(c, 860, 1360, 1.0, 1, { pose: bean, at: -1, look: [540, 600], seed: 5 });
+    if (CFG.tag) CFG.tag(c, 0);
+  }
+  // per-category look: the channel defines VOX_THEMES = { CODE: { NAVY, NAVY2, TERRA, ... } } (series art); a reel passes theme: 'CODE'
+  function theme(code) { const T_ = (typeof VOX_THEMES !== 'undefined' && VOX_THEMES[code]) || null; if (T_) Object.assign(C, T_); return T_; }
 
   // ---------- wiring a reel: const SHOTS = VOX.reel({...}); function buildScenes() { return VOX.load(); } ----------
   function backdrop(c, y0 = 0) { desk(c, y0); (CFG.blocks || []).forEach(([x, y, w, h, col, rot], i) => { if (Math.abs(y - y0 - H / 2) < H + h) paper(c, x, y, w, h, C[col] || col, { rot, seed: 40 + i, torn: 16, lift: 0.6, alpha: col === 'CREAM' ? 0.9 : 0.95 }); }); }
@@ -402,7 +436,7 @@ const VOX = (() => {
     return Promise.all([...fonts, ...Object.entries(cfg.photos || {}).map(([k, f]) => img(k, f)), ...clips, tex].filter(Boolean));
   }
   function reel(cfg) {
-    CFG = cfg; if (cfg.palette) Object.assign(C, cfg.palette); if (!cfg.tag) cfg.tag = tag;
+    CFG = cfg; if (cfg.theme) theme(cfg.theme); if (cfg.palette) Object.assign(C, cfg.palette); if (!cfg.tag) cfg.tag = tag;
     if (typeof FX_CAM !== 'undefined') { FX_CAM = function () { return null; }; FX_CUT = function () {}; FX_UI = function () {}; }
     subtitle = function (ctx, sh, u) { caption(ctx, sh, u); };
     const one = (ctx, u, p, sh, t, post) => {   // every shot draws the same continuous world at its absolute time
@@ -413,5 +447,5 @@ const VOX = (() => {
     return new Proxy({}, { get: () => one });
   }
 
-  return { C, IMG, CLIP, STEP, AY, SY, stp, pop, air, inn, smo, sfx, sfxOnce, SHOT, SENT, word, beats, paper, strip, head, marker, doodle, ring, arrowTo, tape, credit, glyph, print, newsprint, chart, split, mapDraw, buddy, desk, shadow: shadowCtx, noShadow, texture, reel, load, backdrop, tag, camera, world, tornPath, sprite };
+  return { C, IMG, CLIP, STEP, AY, SY, stp, pop, air, inn, smo, sfx, sfxOnce, SHOT, SENT, word, beats, paper, strip, head, marker, doodle, ring, arrowTo, tape, credit, glyph, print, newsprint, chart, split, mapDraw, buddy, desk, shadow: shadowCtx, noShadow, texture, reel, load, backdrop, tag, endCard, coverCard, theme, camera, world, tornPath, sprite };
 })();
