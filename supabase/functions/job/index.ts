@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
       const jobId = new URL(req.url).searchParams.get("job_id") ?? "";
       const job = await loadJob(req, jobId);
       if (!job) return json({ error: "invalid or expired job token" }, 401);
-      const { data: reel } = await admin.from("reels").select("id,code,title,captions,hashtags,hook_en,kind").eq("id", job.reel_id).single();
+      const { data: reel } = await admin.from("reels").select("id,code,title,captions,hashtags,hook_en,kind,script").eq("id", job.reel_id).single();
       const kind = job.platform === "youtube" ? "master_youtube" : "master_instagram";
       const { data: master } = await admin.from("files").select("url,bytes,path").eq("reel_id", job.reel_id).eq("kind", kind).single();
       const hf = await getIntegration("huggingface");
@@ -43,7 +43,8 @@ Deno.serve(async (req) => {
       if (thumb?.path) out.cover_url = (await admin.storage.from("reel-media").createSignedUrl(thumb.path, 3 * 3600)).data?.signedUrl ?? null;
       if (job.platform === "youtube") {
         out.youtube = { access_token: await youtubeAccessToken(), title: caps.youtube_title || (reel!.kind === "longform" ? reel!.title : `${reel!.title} #Shorts`), description: caps.youtube_description || caps.instagram || "",
-          tags: (reel!.hashtags ?? []).map((t: string) => t.replace(/^#/, "")), playlist_id: (await getIntegration("youtube"))?.playlist_id ?? null };
+          tags: (reel!.hashtags ?? []).map((t: string) => t.replace(/^#/, "")), playlist_id: (await getIntegration("youtube"))?.playlist_id ?? null,
+          category_playlist_id: ((await getIntegration("youtube"))?.category_playlists ?? {})[(reel!.script as any)?.category ?? ""] ?? null };
       } else if (job.platform === "facebook") {
         const pg = await facebookPage();
         out.facebook = { page_id: pg.page_id, page_name: pg.page_name, access_token: pg.token, api_base: FB_GRAPH, title: caps.youtube_title || reel!.title, description: caps.facebook || caps.instagram || "" };

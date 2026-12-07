@@ -67,6 +67,40 @@ async function applyYouTubeBrand(email: string): Promise<Step[]> {
     if (yti) await setIntegration("youtube", { ...yti, playlist_id: pl.id });
     return `${pl.id} · new uploads are added automatically`;
   });
+  // one playlist per category (profile.category_playlists); ids saved on the youtube integration so every new upload joins its
+  // category's playlist too; Shorts posted before the playlist existed are added here (each video once)
+  if (Array.isArray(p.category_playlists) && p.category_playlists.length) await run(`Category playlists (${p.category_playlists.length})`, async () => {
+    const yti = (await getIntegration("youtube")) ?? {};
+    const mine: any[] = [];
+    let page = "";
+    do { const r = await yt("GET", `${YT}/playlists?part=snippet&mine=true&maxResults=50${page ? `&pageToken=${page}` : ""}`); mine.push(...(r.items ?? [])); page = r.nextPageToken ?? ""; } while (page);
+    const ids: Record<string, string> = { ...(yti.category_playlists ?? {}) };
+    let made = 0;
+    for (const c of p.category_playlists as { category: string; title: string; description: string }[]) {
+      let pl = mine.find((x) => x.id === ids[c.category]) ?? mine.find((x) => x.snippet?.title === c.title);
+      const snippet = { title: c.title, description: c.description, defaultLanguage: p.default_language };
+      if (pl) await yt("PUT", `${YT}/playlists?part=snippet`, JSON.stringify({ id: pl.id, snippet }));
+      else { pl = await yt("POST", `${YT}/playlists?part=snippet,status`, JSON.stringify({ snippet, status: { privacyStatus: "public" } })); made++; }
+      ids[c.category] = pl.id;
+    }
+    await setIntegration("youtube", { ...yti, category_playlists: ids });
+    // backfill: posted YouTube videos → their category's playlist
+    const { data: pubs } = await admin.from("publications").select("external_id, reels(script)").eq("platform", "youtube").eq("state", "posted").not("external_id", "is", null);
+    let added = 0;
+    const have: Record<string, Set<string>> = {};
+    for (const row of pubs ?? []) {
+      const cat = (row as any).reels?.script?.category; const plId = cat ? ids[cat] : null; const vid = (row as any).external_id;
+      if (!plId || !vid) continue;
+      if (!have[plId]) {
+        have[plId] = new Set(); let pg = "";
+        do { const r = await yt("GET", `${YT}/playlistItems?part=contentDetails&playlistId=${plId}&maxResults=50${pg ? `&pageToken=${pg}` : ""}`); for (const it of r.items ?? []) have[plId].add(it.contentDetails?.videoId); pg = r.nextPageToken ?? ""; } while (pg);
+      }
+      if (have[plId].has(vid)) continue;
+      await yt("POST", `${YT}/playlistItems?part=snippet`, JSON.stringify({ snippet: { playlistId: plId, resourceId: { kind: "youtube#video", videoId: vid } } }));
+      have[plId].add(vid); added++;
+    }
+    return `${Object.keys(ids).length} playlists (${made} new) · ${added} posted Shorts filed · new uploads join their category automatically`;
+  });
   await admin.from("channels").update({ applied: { at: new Date().toISOString(), by: email, steps } }).eq("platform", "youtube");
   await admin.from("activity").insert({ actor: email, action: "youtube: brand applied", detail: { ok: steps.filter((s) => s.ok).length, of: steps.length } });
   return steps;
