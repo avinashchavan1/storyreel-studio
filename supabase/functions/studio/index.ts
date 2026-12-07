@@ -76,14 +76,16 @@ async function applyYouTubeBrand(email: string): Promise<Step[]> {
     do { const r = await yt("GET", `${YT}/playlists?part=snippet&mine=true&maxResults=50${page ? `&pageToken=${page}` : ""}`); mine.push(...(r.items ?? [])); page = r.nextPageToken ?? ""; } while (page);
     const ids: Record<string, string> = { ...(yti.category_playlists ?? {}) };
     let made = 0;
+    // YouTube rate-limits bursts of writes ("Resource has been exhausted"): pause between writes, skip playlists that are already
+    // right, and save each id as soon as it exists so pressing the button again carries on where it stopped
+    const pause = () => new Promise((r) => setTimeout(r, 1500));
     for (const c of p.category_playlists as { category: string; title: string; description: string }[]) {
       let pl = mine.find((x) => x.id === ids[c.category]) ?? mine.find((x) => x.snippet?.title === c.title);
       const snippet = { title: c.title, description: c.description, defaultLanguage: p.default_language };
-      if (pl) await yt("PUT", `${YT}/playlists?part=snippet`, JSON.stringify({ id: pl.id, snippet }));
-      else { pl = await yt("POST", `${YT}/playlists?part=snippet,status`, JSON.stringify({ snippet, status: { privacyStatus: "public" } })); made++; }
-      ids[c.category] = pl.id;
+      if (pl) { if (pl.snippet?.title !== c.title || (pl.snippet?.description ?? "") !== c.description) { await yt("PUT", `${YT}/playlists?part=snippet`, JSON.stringify({ id: pl.id, snippet })); await pause(); } }
+      else { pl = await yt("POST", `${YT}/playlists?part=snippet,status`, JSON.stringify({ snippet, status: { privacyStatus: "public" } })); made++; await pause(); }
+      if (ids[c.category] !== pl.id) { ids[c.category] = pl.id; await setIntegration("youtube", { ...yti, category_playlists: ids }); }
     }
-    await setIntegration("youtube", { ...yti, category_playlists: ids });
     // backfill: posted YouTube videos → their category's playlist
     const { data: pubs } = await admin.from("publications").select("external_id, reels(script)").eq("platform", "youtube").eq("state", "posted").not("external_id", "is", null);
     let added = 0;
@@ -98,6 +100,7 @@ async function applyYouTubeBrand(email: string): Promise<Step[]> {
       if (have[plId].has(vid)) continue;
       await yt("POST", `${YT}/playlistItems?part=snippet`, JSON.stringify({ snippet: { playlistId: plId, resourceId: { kind: "youtube#video", videoId: vid } } }));
       have[plId].add(vid); added++;
+      await new Promise((r) => setTimeout(r, 1500));
     }
     return `${Object.keys(ids).length} playlists (${made} new) · ${added} posted Shorts filed · new uploads join their category automatically`;
   });
