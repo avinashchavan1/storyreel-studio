@@ -13,7 +13,21 @@ code, key, src, shot, what = sys.argv[1:6]
 start = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0; dur = float(sys.argv[7]) if len(sys.argv) > 7 else 4.0
 crop = sys.argv[8] if len(sys.argv) > 8 else None
 d = f"{SER}/reels/{code}/src"; out = f"{d}/clip_{key}"; tmp = tempfile.mkdtemp()
-get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=120).read()
+def get(u, tries=5):
+    import time
+    for k in range(tries):
+        try: return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=120).read()
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or k == tries - 1: raise
+            time.sleep(20 * (k + 1))
+def commons_video(orig):   # Wikimedia asks tools to fetch its ready-made transcodes, not the original file (429 otherwise)
+    m = re.match(r"https://upload\.wikimedia\.org/wikipedia/commons/(\w/\w\w)/(.+)$", orig)
+    if m:
+        for v in ("480p.vp9.webm", "360p.vp9.webm", "480p.webm", "360p.webm", "720p.vp9.webm"):
+            u = f"https://upload.wikimedia.org/wikipedia/commons/transcoded/{m.group(1)}/{m.group(2)}/{m.group(2)}.{v}"
+            try: return u, get(u, 2)
+            except Exception: continue
+    return orig, get(orig)
 strip = lambda s: re.sub("<[^>]+>", "", s or "").strip()
 if src.startswith("nasa:"):
     nid = src[5:]; files = json.loads(get(f"https://images-assets.nasa.gov/video/{urllib.parse.quote(nid)}/collection.json"))
@@ -25,8 +39,10 @@ else:
     pg = next(iter(json.loads(get(q))["query"]["pages"].values())); ii = pg["imageinfo"][0]; md = ii.get("extmetadata", {})
     url = ii["url"]; author = re.sub(r"\s+", " ", strip(md.get("Artist", {}).get("value", "Unknown"))).split(" from ")[0][:40]
     lic = strip(md.get("LicenseShortName", {}).get("value", "")); page = f"https://commons.wikimedia.org/w/index.php?curid={pg['pageid']}"
+if src.startswith("nasa:"): data = get(url)
+else: url, data = commons_video(url)
 raw = os.path.join(tmp, "src" + os.path.splitext(urllib.parse.urlparse(url).path)[1])
-open(raw, "wb").write(get(url))
+open(raw, "wb").write(data)
 vf = f"fps=12,scale=720:-2:flags=lanczos"
 if crop:
     x0, y0, x1, y1 = [float(v) for v in crop.split(",")]; vf = f"crop=iw*{x1 - x0}:ih*{y1 - y0}:iw*{x0}:ih*{y0}," + vf
