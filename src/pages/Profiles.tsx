@@ -57,7 +57,7 @@ export default function Profiles() {
         <div className="mx-auto w-full max-w-[340px]"><PhoneMock pf={pf} p={pf === "instagram" ? ig : pf === "youtube" ? yt : fb} highlights={highlights.map(([l]) => l)} /></div>
         <div className="grid content-start gap-4">
           <Check pf={pf} items={todo[pf]} checked={applied(pf).checked ?? []} />
-          {pf === "youtube" && <Card><ApplyBrand connected={!!conn.data?.providers.youtube?.connected} needs="YouTube" action="youtube_brand" label="Apply brand to YouTube" what="Uploads the banner and watermark, sets the description, keywords, country and language, and creates the series playlist." /><Applied applied={applied("youtube")} /></Card>}
+          {pf === "youtube" && <Card><ApplyBrand connected={!!conn.data?.providers.youtube?.connected} needs="YouTube" action="youtube_brand" label="Apply brand to YouTube" what="Uploads the banner and watermark, sets the description, keywords, country and language, creates the series playlist and one playlist per category (posted Shorts are filed into them)." /><Applied applied={applied("youtube")} /></Card>}
           {pf === "facebook" && <Card><ApplyBrand connected={!!conn.data?.providers.facebook?.connected} needs="the Facebook Page" action="facebook_brand" label="Apply brand to Facebook" what="Sets the Page's intro, description, website, cover photo and profile picture." /><Applied applied={applied("facebook")} /></Card>}
           <div className="grid gap-3 xl:grid-cols-2">
             {pf === "instagram" && <>
@@ -70,6 +70,7 @@ export default function Profiles() {
               <div className="xl:col-span-2"><Field label="Description" text={yt.description} limit={1000} /></div>
               <Field label="Keywords" text={(yt.keywords ?? []).join(", ")} />
               <Field label="Series playlist" text={yt.playlist?.title} />
+              <Field label="Category playlists" text={(yt.category_playlists ?? []).map((c: { title: string }) => c.title).join(" · ")} />
             </>}
             {pf === "facebook" && <>
               <Field label="Page name" text={fb.page_name ?? fb.name} limit={75} />

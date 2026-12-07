@@ -64,6 +64,13 @@ def youtube(spec, path):
                  {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
             note += "; added to the series playlist"
         except Exception as e: note += f"; playlist add skipped ({e})"
+    if yt.get("category_playlist_id"):              # the reel's category playlist (created by "Apply brand to YouTube"); never fails the post
+        try:
+            call("POST", "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet",
+                 {"snippet": {"playlistId": yt["category_playlist_id"], "resourceId": {"kind": "youtube#video", "videoId": vid}}},
+                 {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
+            note += "; added to its category playlist"
+        except Exception as e: note += f"; category playlist add skipped ({e})"
     if spec.get("cover_url"):                       # custom thumbnail (needs a phone-verified channel); never fails the post
         try:
             img = urllib.request.urlopen(spec["cover_url"], timeout=120).read()
