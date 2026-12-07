@@ -94,6 +94,23 @@ def roar(d=1.6, seed=5):
 def boom(d=1.2):
     t = tt(d); f = 34 + 40 * np.exp(-t * 8); return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 3) * np.minimum(1, t / 0.005)
 
+# ---- cut-paper set (vox look, owner Dec 7 2026 "keep upgrading"): paper landing, marker swipe, stamp, chip riffle, pen scribble, camera swish ----
+def paperslap(seed=0):
+    d = 0.11; t = tt(d); x = bandnoise(d, 900, 6500, seed) * np.exp(-t * 55); th = np.sin(2 * np.pi * 120 * t) * np.exp(-t * 60) * 0.35
+    return (x + th) * env(d, 0.002, 0.03)
+def markerswipe(seed=0):
+    d = 0.42; t = tt(d); x = bandnoise(d, 2600, 7500, seed) * (0.4 + 0.6 * np.sin(np.pi * t / d)) * (0.75 + 0.25 * np.sin(2 * np.pi * 23 * t))
+    return x * env(d, 0.03, 0.08)
+def stampthud(seed=0):
+    d = 0.35; t = tt(d); low = np.sin(2 * np.pi * 85 * t) * np.exp(-t * 18); click = bandnoise(d, 1500, 6000, seed) * np.exp(-t * 90) * 0.6
+    return (low + click) * env(d, 0.002, 0.08)
+def riffle(d=2.4, seed=0):
+    out = np.zeros(int(d * SR)); r = np.random.default_rng(seed)
+    for k in range(60):
+        at = d * (k / 60) ** 0.8 + r.uniform(0, 0.02); c = paperslap(seed + k) * 0.35; i = int(at * SR); out[i:i + len(c)] += c[: max(0, len(out) - i)]
+    return out
+def scribble(d=1.2, seed=0):
+    t = tt(d); x = bandnoise(d, 1500, 5200, seed) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 7.5 * t))); return x * env(d, 0.05, 0.15)
 def main(reel, evf, mix_in, mix_out):
     src = os.path.join(reel, "src"); tl = json.load(open(os.path.join(src, "timeline_short.json" if os.path.exists(os.path.join(src, "timeline_short.json")) else "timeline.json")))
     evs = sorted(json.load(open(evf)), key=lambda e: e["t"])
@@ -128,6 +145,13 @@ def main(reel, evf, mix_in, mix_out):
         elif ty == "bless": place(fx, shimmer(1.8, 1760, int(t) + 3), t, 0.3, 0.2)
         elif ty == "birds": place(fx, wings(int(t)), t + 0.3, 0.25, -0.5); place(fx, chirp(int(t * 7)), t + 0.8, 0.2, 0.5)
         elif ty == "hook": place(fx, boom(), 0.0, 0.55); place(fx, shimmer(1.2, 990, 9), 0.05, 0.18)
+        elif ty == "paper": place(fx, paperslap(int(t * 100)), t, 0.42 * e.get("g", 1), 0.3 * np.sin(t * 3))
+        elif ty == "marker": place(fx, markerswipe(int(t * 100)), t, 0.18)
+        elif ty == "stamp": place(fx, stampthud(int(t * 10)), t, 0.7)
+        elif ty == "riffle": place(fx, riffle(e.get("d", 2.4), int(t)), t, 0.55)
+        elif ty == "scribble": place(fx, scribble(e.get("d", 1.2), int(t * 10)), t, 0.22)
+        elif ty == "glide": place(fx, whoosh(0.7, 200, 700, 700, 3000, seed=int(t * 10)), t, 0.3)
+        elif ty == "kyaburst": place(fx, shimmer(1.4, 990, int(t)), t, 0.3); place(fx, paperslap(7), t, 0.4)
         elif ty == "roar": place(fx, roar(1.8, int(t)), t, 0.65 * e.get("g", 1)); place(fx, boom(1.4), t, 0.5)
     # duck under the voice: speech windows from the timeline
     speak = np.zeros(N)
