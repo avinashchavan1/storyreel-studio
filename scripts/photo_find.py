@@ -28,6 +28,9 @@ if cmd == "search":
         print(f'{p["pageid"]:>10} {ii["width"]}x{ii["height"]} | {g("LicenseShortName")} | {g("Artist")} | {p["title"][5:80]}')
 elif cmd == "get":
     p = list(info([sys.argv[2]]))[0]; ii = p["imageinfo"][0]; m = ii["extmetadata"]; g = lambda k: strip(m.get(k, {}).get("value", ""))
+    if ii.get("width", 9999) <= 1280:   # smaller than 1280: thumburl is the ORIGINAL file, which Wikimedia rate-limits; use a standard step below it
+        step = next((w for w in (960, 500, 330, 250) if w < ii["width"]), None)
+        if step: ii = list(info([sys.argv[2]], step))[0]["imageinfo"][0]
     open(sys.argv[3], "wb").write(get(ii["thumburl"]))
     print(json.dumps({"title": p["title"], "curid": p["pageid"], "source": f'https://commons.wikimedia.org/w/index.php?curid={p["pageid"]}',
                       "license": g("LicenseShortName"), "author": g("Artist")[:80], "desc": g("ImageDescription")[:160]}, ensure_ascii=False))
