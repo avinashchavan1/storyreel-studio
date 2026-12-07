@@ -142,9 +142,17 @@ const VOX = (() => {
   }
   function tape(c, x, y, rot, w = 150, alpha = 0.8) { c.save(); c.translate(x, y); c.rotate(rot); c.globalAlpha *= alpha; c.fillStyle = '#E9DFC8'; c.fillRect(-w / 2, -22, w, 44); c.globalAlpha *= 0.4; c.fillStyle = '#fff'; c.fillRect(-w / 2, -22, w, 7); c.restore(); }
   function credit(c, str, x, y, alpha = 1) { c.save(); c.globalAlpha *= alpha; c.font = '600 22px Montserrat'; c.fillStyle = 'rgba(241,234,221,0.75)'; c.textAlign = 'center'; c.fillText(str, x, y); c.restore(); }
+  const GT = new Map();
+  function glyphTex(ch, size, col, font, weight) {
+    const k = [ch, size, col, font, weight].join('|'); if (GT.has(k)) return GT.get(k); const n = Math.ceil(size * 2), cv = mk(n, n), g = cv.getContext('2d');
+    g.translate(n / 2, n / 2); g.font = `${weight} ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(ch, 0, 0);
+    g.globalCompositeOperation = 'source-in'; g.drawImage(texture(), -n / 2, -n / 2, n, n); if (GT.size > 200) GT.clear(); GT.set(k, cv); return cv;
+  }
   function glyph(c, ch, x, y, size, col, { font = 'Montserrat', weight = 900, rot = 0, s = 1, lift = 1.2, alpha = 1 } = {}) {
     if (s <= 0) return; const a = air(s); c.save(); c.translate(x, y - a * 46); c.rotate(rot + a * 0.07 + breathe(size)); c.scale(s, s); c.globalAlpha *= alpha; c.font = `${weight} ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    shadowCtx(c, lift * (1 + a * 2.4)); c.fillStyle = col; c.fillText(ch, 0, 0); noShadow(c); c.globalAlpha *= 0.35; c.globalCompositeOperation = 'source-atop'; c.drawImage(texture(), -size, -size, size * 2, size * 2); c.restore();
+    shadowCtx(c, lift * (1 + a * 2.4)); c.fillStyle = col; c.fillText(ch, 0, 0); noShadow(c);
+    // paper grain on the letter only: compose letter + texture on a scratch canvas (source-atop on the frame would grey the whole square)
+    const g = glyphTex(ch, size, col, font, weight); c.globalAlpha *= 0.35; c.drawImage(g, -g.width / 2, -g.height / 2); c.restore();
   }
 
   // ---------- photos: taped prints, torn cut-outs, newsprint, a lifted subject (2.5D), clips that play ----------
@@ -203,11 +211,18 @@ const VOX = (() => {
     paper(c, x, y, 18, h * p, C.CREAM, { seed: 402 });
   }
   // a map: an outline (photo-unit polygon) draws itself, pins drop on it. Use only outlines that are right for the country shown.
-  function mapDraw(c, x, y, w, h, outline, pins, T, t0, { col = C.CREAM, ink = C.INK } = {}) {
-    const p = inn(T, t0, 1.2); if (p <= 0) return; const pts = outline.map(([u, v]) => [x + (u - 0.5) * w, y + (v - 0.5) * h]);
-    paper(c, x, y, w + 80, h + 80, C.SKY, { seed: 403, torn: 14, rot: -0.02, s: pop(T, t0) }); doodle(c, pts.concat([pts[0]]), p, ink, 6);
-    if (p > 0.98) { c.save(); c.globalAlpha = inn(T, t0 + 1.2, 0.4) * 0.9; c.fillStyle = col; c.beginPath(); pts.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.closePath(); c.fill(); c.restore(); }
-    pins.forEach(([u, v, lab, at], i) => { const s = pop(T, t0 + 1.3 + (at ?? i * 0.3)); if (s <= 0) return; const px = x + (u - 0.5) * w, py = y + (v - 0.5) * h - air(s) * 40;
+  // a map: outline(s) in unit-square coords draw themselves, fill, then pins drop. `outline` is one ring or a list of rings (mainland + islands).
+  // A national map must be that country's official view (India: VOX_MAPS.india from maps.js, Natural Earth POV IND); else don't draw one.
+  function mapDraw(c, x, y, w, h, outline, pins, T, t0, { col = C.CREAM, ink = C.INK, sheet = C.SKY, credit: cr = '', draw = 1.2 } = {}) {
+    const p = inn(T, t0, draw); if (p <= 0) return; const rings = Array.isArray(outline[0][0]) ? outline : [outline];
+    const P = r => r.map(([u, v]) => [x + (u - 0.5) * w, y + (v - 0.5) * h]);
+    paper(c, x, y, w + 80, h + 80, sheet, { seed: 403, torn: 14, rot: -0.02, s: pop(T, t0) });
+    const fa = inn(T, t0 + draw, 0.4) * 0.92;
+    rings.forEach((r, k) => { const pts = P(r);
+      if (fa > 0) { c.save(); c.globalAlpha *= fa; c.fillStyle = col; shadowCtx(c, 0.6); c.beginPath(); pts.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.closePath(); c.fill(); c.restore(); }
+      doodle(c, pts.concat([pts[0]]), k === 0 ? p : inn(T, t0 + draw * 0.8, 0.3), ink, k === 0 ? 5 : 3); });
+    if (cr) credit(c, cr, x, y + h / 2 + 64, inn(T, t0 + draw, 0.4));
+    pins.forEach(([u, v, lab, at], i) => { const s = pop(T, t0 + draw + 0.1 + (at ?? i * 0.3)); if (s <= 0) return; const px = x + (u - 0.5) * w, py = y + (v - 0.5) * h - air(s) * 40;
       c.save(); c.fillStyle = C.TERRA; shadowCtx(c, 1); c.beginPath(); c.arc(px, py - 34, 18, 0, 6.283); c.fill(); c.beginPath(); c.moveTo(px - 12, py - 26); c.lineTo(px, py); c.lineTo(px + 12, py - 26); c.fill(); c.restore();
       if (lab) strip(c, lab, px, py + 34, { s, font: '800 26px Montserrat', col: C.CREAM, ls: '2px' }); });
   }
@@ -279,8 +294,8 @@ const VOX = (() => {
   }
   let MB = null;
   function hookSheet(c, T, B) {   // the opening sheet that tears open (and, with loop, closes again on the last frame)
-    if (!CFG.hook || !CFG.hook.tear) return; const open = inn(T, 0.12, 0.55), close = CFG.loop ? sm(map(T, B.end - 0.7, B.end - 1 / FPS)) : 0, k = Math.max(1 - open, close); if (k <= 0) return;
-    sfx(T, 0.12, 'rip'); if (CFG.loop) sfx(T, B.end - 0.7, 'whoosh2');
+    if (!CFG.hook || !CFG.hook.tear) return; const open = inn(T, 0.12, 0.55), close = CFG.loop ? sm(map(T, B.end - 0.45, B.end - 1 / FPS)) : 0, k = Math.max(1 - open, close); if (k <= 0) return;
+    sfx(T, 0.12, 'rip'); if (CFG.loop) sfx(T, B.end - 0.45, 'whoosh2');
     const r = rng(77), pts = [[0, 0]]; for (let i = 1; i < 14; i++) pts.push([i / 14 * W, H * 0.5 + (r() - 0.5) * 160 + (i / 14 - 0.5) * 260]); pts.push([W, 0]);
     const half = (sign) => { const P = new Path2D(); if (sign < 0) { P.moveTo(-60, -60); pts.forEach(([x, y]) => P.lineTo(x, y)); P.lineTo(W + 60, H * 0.5); P.lineTo(W + 60, -60); } else { P.moveTo(-60, H + 60); pts.forEach(([x, y]) => P.lineTo(x, y)); P.lineTo(W + 60, H * 0.5); P.lineTo(W + 60, H + 60); } P.closePath(); return P; };
     [-1, 1].forEach(sign => { const off = (1 - k) * H * 0.62 * sign, rot = (1 - k) * 0.12 * sign; c.save(); c.translate(W / 2, H / 2 + off); c.rotate(rot); c.translate(-W / 2, -H / 2);
@@ -306,6 +321,28 @@ const VOX = (() => {
   }
 
   // ---------- captions: on a dark paper strip; each English sentence follows its spoken unit (word-exact when the take has timestamps) ----------
+  // English caption word → time it is said. The narration is Hindi, so a reel gives anchors: capAnchors[shotId] = [[english word, hindi word], …]
+  // (in reading order; each matched after the previous one). Anchored words take the Hindi word's recorded time; the words between are
+  // spread by length between their anchors; the first starts with the first spoken word, the last ends with the last.
+  const AT_CACHE = {};
+  function anchorTimes(sh, words) {
+    if (sh.id in AT_CACHE) return AT_CACHE[sh.id]; const A = CFG && CFG.capAnchors && CFG.capAnchors[sh.id], HW = sh.words || [];
+    if (!A || !HW.length) return (AT_CACHE[sh.id] = null);
+    const nz = q => q.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, '').replace(/\u093c/g, '');
+    const fix = [[0, HW[0].t]]; let ei = 0, hi = 0;
+    for (const [en, hn] of A) {
+      let a = -1; for (let i = ei; i < words.length; i++) if (nz(words[i]) === nz(en)) { a = i; break; }
+      let b = -1; for (let i = hi; i < HW.length; i++) if (nz(HW[i].w) === nz(hn)) { b = i; break; }
+      if (a < 0 || b < 0) { console.log('CAPTION ANCHOR NOT FOUND', sh.id, en, hn); continue; }
+      fix.push([a, HW[b].t]); ei = a + 1; hi = b + 1;
+    }
+    fix.push([words.length, HW[HW.length - 1].e]); fix.sort((x, y) => x[0] - y[0]);
+    const wt = w => w.replace(/[^\w]/g, '').length + 1.5, T_ = new Array(words.length).fill(0);
+    for (let k = 0; k < fix.length - 1; k++) { const [i0, t0] = fix[k], [i1, t1] = fix[k + 1]; if (i1 <= i0) continue; let tot = 0; for (let i = i0; i < i1; i++) tot += wt(words[i]); let acc = 0;
+      for (let i = i0; i < i1; i++) { T_[i] = t0 + (Math.max(t1, t0) - t0) * acc / tot; acc += wt(words[i]); } }
+    for (let i = 1; i < T_.length; i++) T_[i] = Math.max(T_[i], T_[i - 1]);
+    return (AT_CACHE[sh.id] = T_);
+  }
   function caption(ctx, sh, u) {
     if (!sh.en) return; const lead = sh.vStart - sh.start, t0 = lead - 0.1, t1 = lead + sh.speech + 0.25; if (u < t0 || u > t1) return;
     const maxW = (typeof SUB_STYLE !== 'undefined' && SUB_STYLE.maxW) || 640, bottom = (typeof SUB_STYLE !== 'undefined' && SUB_STYLE.bottom) || 1400;
@@ -314,8 +351,9 @@ const VOX = (() => {
     words.forEach(w => { const t = cur.concat(w).join(' '); if (cur.length && ctx.measureText(t).width > maxW) { lines.push(cur); cur = [w]; } else cur.push(w); }); if (cur.length) lines.push(cur);
     // which word is being said: English sentences are mapped onto the recorded units (sent starts), then spread by length inside each
     const sents = sh.en.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) || [sh.en], st = (sh.sent || [0]).map(x => x + lead), nU = st.length;
-    let ci = 0;
-    if (sents.length === nU && nU > 1) { let k = 0; for (let i = 0; i < nU; i++) if (u >= st[i]) k = i; let a = st[k], b = k + 1 < nU ? st[k + 1] : lead + sh.speech;
+    let ci = 0; const AT = anchorTimes(sh, words);
+    if (AT) { for (let i = 0; i < AT.length; i++) if (u - lead >= AT[i]) ci = i; }   // word-exact: each English word starts when its Hindi counterpart is said
+    else if (sents.length === nU && nU > 1) { let k = 0; for (let i = 0; i < nU; i++) if (u >= st[i]) k = i; let a = st[k], b = k + 1 < nU ? st[k + 1] : lead + sh.speech;
       if (sh.words && sh.words.length) { const inS = sh.words.filter(w => w.t + lead >= a - 0.05 && w.t + lead < b); if (inS.length) { a = inS[0].t + lead; b = Math.min(b, inS[inS.length - 1].e + lead + 0.1); } }   // the spoken span, without the pause
       const before = sents.slice(0, k).join(' ').trim().split(/\s+/).filter(Boolean).length, sw = sents[k].trim().split(/\s+/), wts = sw.map(w => w.replace(/[^\w]/g, '').length + 1.5 + (/[,.:!?]/.test(w) ? 2.2 : 0)), tot = wts.reduce((x, y) => x + y, 0);
       const f = clamp((u - a) / Math.max(0.1, b - a - 0.15), 0, 0.9999) * tot; let acc = 0, j = 0; for (let i = 0; i < sw.length; i++) { if (f >= acc) j = i; acc += wts[i]; } ci = before + j; }
@@ -343,7 +381,7 @@ const VOX = (() => {
     const fonts = [['Playfair', '../fonts/Playfair.ttf', {}], ['PlayfairI', '../fonts/PlayfairItalic.ttf', { style: 'italic' }]].map(([n, u, o]) => new FontFace(n, `url(${u})`, o).load().then(f => document.fonts.add(f)).catch(() => console.log('FONT MISSING', n)));
     const img = (k, f) => new Promise(res => { const im = new Image(); im.onload = () => { IMG[k] = im; if (typeof KB_IMG !== 'undefined') KB_IMG[k] = im; res(); }; im.onerror = () => { console.log('PHOTO MISSING', f); res(); }; im.src = f; });
     const clips = Object.entries(cfg.clips || {}).flatMap(([k, K]) => { CLIP[k] = { fps: K.fps || 12, frames: new Array(K.n) }; return [...Array(K.n).keys()].map(i => new Promise(res => { const im = new Image(); im.onload = () => { CLIP[k].frames[i] = im; res(); }; im.onerror = res; im.src = `${K.dir}/f${String(i + 1).padStart(3, '0')}.jpg`; })); });
-    const tex = cfg.paperTexture ? img('paper_tex', cfg.paperTexture).then(() => { const im = IMG.paper_tex; if (!im) return; const cv = mk(540, 540), g = cv.getContext('2d'); g.drawImage(im, 0, 0, 540, 540);
+    const tex = cfg.paperTexture !== false ? img('paper_tex', cfg.paperTexture || 'vox_paper.jpg').then(() => { const im = IMG.paper_tex; if (!im) return; const cv = mk(540, 540), g = cv.getContext('2d'); g.drawImage(im, 0, 0, 540, 540);
       const d = g.getImageData(0, 0, 540, 540), p = d.data; let m = 0; for (let i = 0; i < p.length; i += 4) m += p[i] + p[i + 1] + p[i + 2]; m /= (p.length / 4) * 3;   // normalise: mean → white, so 'multiply' only darkens the fibres
       for (let i = 0; i < p.length; i += 4) { const l = (p[i] + p[i + 1] + p[i + 2]) / 3, v = clamp(255 - (m - l) * 1.6, 0, 255); p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255; } g.putImageData(d, 0, 0); TEXP = cv; }) : null;
     return Promise.all([...fonts, ...Object.entries(cfg.photos || {}).map(([k, f]) => img(k, f)), ...clips, tex].filter(Boolean));
