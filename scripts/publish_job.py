@@ -35,10 +35,18 @@ def download(spec, dest):
         while chunk := r.read(8 << 20): f.write(chunk)
     return dest
 
+def yt_text(s, limit):
+    """YouTube refuses '<' and '>' in titles/descriptions (400 invalidDescription; M02, Dec 9 2026: "Ahuka -> Devaka")
+    and counts the limit in UTF-8 bytes (Devanagari is 3 bytes a letter)."""
+    s = (s or "").replace("->", "→").replace("<-", "←").replace("<", "‹").replace(">", "›")
+    b = s.encode()
+    return s if len(b) <= limit else b[:limit].decode(errors="ignore")
+
 def youtube(spec, path):
     yt = spec["youtube"]; tok = yt["access_token"]; print(f"::add-mask::{tok}")
     size = os.path.getsize(path); privacy = spec.get("options", {}).get("privacy", "public")
-    meta = {"snippet": {"title": yt["title"][:100], "description": yt["description"][:4900], "tags": yt["tags"][:30], "categoryId": "27", "defaultLanguage": "en", "defaultAudioLanguage": "hi"},
+    tags = [t.replace("<", "").replace(">", "") for t in (yt.get("tags") or [])][:30]
+    meta = {"snippet": {"title": yt_text(yt["title"], 300)[:100], "description": yt_text(yt["description"], 4900), "tags": tags, "categoryId": "27", "defaultLanguage": "en", "defaultAudioLanguage": "hi"},
             "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False, "embeddable": True}}
     report(step="uploading to YouTube", log=f"Starting resumable upload ({size / 1e6:.0f} MB), privacy={privacy}")
     r, _ = call("POST", "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", json.dumps(meta).encode(),
@@ -64,13 +72,6 @@ def youtube(spec, path):
                  {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
             note += "; added to the series playlist"
         except Exception as e: note += f"; playlist add skipped ({e})"
-    if yt.get("category_playlist_id"):              # the reel's category playlist (created by "Apply brand to YouTube"); never fails the post
-        try:
-            call("POST", "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet",
-                 {"snippet": {"playlistId": yt["category_playlist_id"], "resourceId": {"kind": "youtube#video", "videoId": vid}}},
-                 {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
-            note += "; added to its category playlist"
-        except Exception as e: note += f"; category playlist add skipped ({e})"
     if spec.get("cover_url"):                       # custom thumbnail (needs a phone-verified channel); never fails the post
         try:
             img = urllib.request.urlopen(spec["cover_url"], timeout=120).read()
