@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MEDIA_BUCKET, supabase } from "./supabase";
+import { SERIES_ID } from "./channel";
 import type { Activity, Channel, Character, Claim, Doc, FileRow, Location, Publication, Reel, Series, Stage } from "./types";
 
 async function must<T>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
@@ -177,7 +178,8 @@ export function useSaveCaptions() {
 }
 
 // ---------- ideas inbox ----------
-export interface IdeaScore { surprise?: number; fame?: number; emotion?: number; festival?: number; proof?: number; fit?: number }
+export interface IdeaScore { surprise?: number; fame?: number; emotion?: number; festival?: number; proof?: number; fit?: number;
+  perf?: { pts: number; why: string } }   // scripts/idea_bank.py from the latest perf_insights ("Why this next")
 export interface Idea { id: string; body: string; tags: string[]; status: "new" | "approved" | "promoted" | "dropped"; reel_id: string | null; created_by: string | null; created_at: string; updated_at: string;
   // idea bank (Claude's picks): scripts/idea_bank.py fills these from studio/ideas/<scripture>.json
   source?: "owner" | "claude"; slug?: string | null; scripture?: string | null; title?: string | null; hook?: string | null; ref?: string | null; score?: number | null; score_parts?: IdeaScore | null; why?: string | null; }
@@ -194,6 +196,20 @@ export function useIdeaMutations() {
   const remove = useMutation({ mutationFn: async (id: string) => { await must(supabase.from("ideas").delete().eq("id", id).select("id")); }, onSuccess: done });
   return { add, update, remove };
 }
+
+// ---------- performance → ideas (scripts/perf_ideas.py writes one row per run; Stats "What works", Ideas "Why this next") ----------
+export interface PerfBucket { key: string; n: number; of: "reels" | "posts"; idx: number; er: number; retention: number | null; verdict: "working" | "not working" | "average" | "too few"; reels: string[] }
+export interface PerfBoost { pts: number; n: number; idx: number | null; why: string }
+export interface PerfNext { code: string; title: string; category: string | null; stage: string; pts: number; why: string }
+export interface PerfSummary {
+  at: string; reels: number; posts: number; min_n: number; headline: string[]; suggest: string[]; length_corr: number | null; time_trend?: number | null;
+  by: { category: PerfBucket[]; style: PerfBucket[]; hook_type: PerfBucket[]; length: PerfBucket[]; slot: Record<string, PerfBucket[]>; weekday: PerfBucket[] };
+  boost: { category: Record<string, PerfBoost>; style: Record<string, PerfBoost>; min_n: number; vox_categories: string[] };
+  next: PerfNext[]; platforms: Record<string, { posts: number; median_v48: number; total_views: number; er: number | null }>; skipped: Record<string, string>;
+}
+export interface PerfInsight { id: string; series_id: string | null; created_at: string; summary: PerfSummary; notes: string | null }
+export const usePerfInsight = () => useQuery({ queryKey: ["perf_insights"], staleTime: 300e3,
+  queryFn: () => must<PerfInsight[]>(supabase.from("perf_insights").select("*").eq("series_id", SERIES_ID).order("created_at", { ascending: false }).limit(1)).then((r) => r[0] ?? null) });
 
 // live "what Claude is doing" status (scripts/status.py writes it; the bar on every page reads it)
 export interface WorkPhase { name: string; state: "done" | "running" | "todo"; pct?: number }

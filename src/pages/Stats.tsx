@@ -6,6 +6,7 @@ import { Button, Card, Empty, ErrorNote, SectionTitle, Spinner } from "../compon
 import { studio, useFollowers, usePublications, useReels, useStatsDaily, useStatsLog, type FollowerDay, type StatDay, type StatLog } from "../lib/api";
 import type { Publication, Reel } from "../lib/types";
 import { BestTimePanel } from "../components/BestTimePanel";
+import { WhatWorks } from "../components/WhatWorks";
 
 // Stats: what's working.
 // Refresh rhythm (kept small on purpose: Meta and YouTube rate-limit per account, and posting shares those limits):
@@ -80,6 +81,8 @@ export default function Stats() {
       {st.note && <p className="text-sm text-parchment/55">{st.note}</p>}
 
       <WeeklyReport reels={withLf.data ?? reels.data ?? []} pubs={pubs.data ?? []} daily={daily.data ?? []} />
+
+      <WhatWorks />
 
       <div className="grid gap-3 sm:grid-cols-3">
         {PLATS.map((p) => <PlatformTile key={p.key} label={p.label} now={now} pubs={posted.filter((x) => x.platform === p.key)} fol={(fol.data ?? []).filter((f) => f.platform === p.key)} />)}
