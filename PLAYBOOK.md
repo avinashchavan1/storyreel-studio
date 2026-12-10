@@ -146,3 +146,7 @@ Each rule has a mechanism in the engine; keep both.
     script word to the finished track (`timeline.json → shots[].words`, also used by the captions) and `VOX.word(shot, 'word')` returns
     its time. Sounds (paper, marker, stamp, riffle, scribble, glide, hit, riser, sting, rip…) go to `scripts/foley.py` for the masters;
     real one-shots in `scripts/foley_samples/<type>_*.wav` replace the synth. Cover: `thumbnail: { plain: true }` + `cover(c)`.
+45. **Published reels are frozen (owner, 10 Dec 2026: "don't touch published reels").** Once a reel's stage is `published` in the app,
+    never remake, re-render, re-upload its media/masters/audio or edit its sources: what is live is what the studio keeps.
+    `make_reel.py render`, `scripts/media.py` and `scripts/masters.py` refuse a published reel (`channel.refuse_if_published`);
+    override with `ALLOW_PUBLISHED=1` only when the owner explicitly asks for that reel. Improvements go to unpublished reels and new ones.
