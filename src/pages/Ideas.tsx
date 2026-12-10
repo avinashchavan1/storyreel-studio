@@ -1,9 +1,9 @@
-import { ArrowUpRight, Check, Lightbulb, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Check, Lightbulb, RotateCcw, Sparkles, Trash2, TrendingUp, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, Empty, ErrorNote, Spinner, fmtDate } from "../components/ui";
 import { supabase } from "../lib/supabase";
-import { useAddReel, useIdeaMutations, useIdeas, useReels, type Idea, type IdeaScore } from "../lib/api";
+import { useAddReel, useIdeaMutations, useIdeas, usePerfInsight, useReels, type Idea, type IdeaScore } from "../lib/api";
 import { SERIES_ID, W } from "../lib/channel";
 
 const tagsOf = (s: string) => [...new Set((s.match(/#[\p{L}\p{N}_-]+/gu) ?? []).map((t) => t.slice(1).toLowerCase()))];
@@ -45,6 +45,8 @@ export default function Ideas() {
           {add.error && <p className="text-sm text-vermilion">{(add.error as Error).message}</p>}
         </form>
       </Card>
+
+      {(view === "picks" || view === "approved") && <NextUp />}
 
       <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
         <div className="inline-flex rounded-xl bg-white/5 p-0.5 ring-1 ring-white/10" role="tablist">
@@ -105,7 +107,7 @@ function IdeaRow({ idea }: { idea: Idea }) {
 }
 
 // a scored idea from the bank (studio/ideas/<scripture>.json → scripts/idea_bank.py)
-const PARTS: [keyof IdeaScore, string][] = [["surprise", "Surprise"], ["fame", "Famous story"], ["emotion", "Emotion"], ["festival", "Festival fit"], ["proof", "Verse to show"], ["fit", "Fits the channel"]];
+const PARTS: [Exclude<keyof IdeaScore, "perf">, string][] = [["surprise", "Surprise"], ["fame", "Famous story"], ["emotion", "Emotion"], ["festival", "Festival fit"], ["proof", "Verse to show"], ["fit", "Fits the channel"]];
 function PickRow({ idea, rank }: { idea: Idea; rank: number }) {
   const { update } = useIdeaMutations();
   const sc = idea.score ?? 0, tone = sc >= 80 ? "bg-emerald-600 text-white" : sc >= 65 ? "bg-gold text-night-950" : "bg-white/10 text-parchment";
@@ -119,6 +121,7 @@ function PickRow({ idea, rank }: { idea: Idea; rank: number }) {
           <div className="text-[16px] font-bold leading-snug">{idea.title}</div>
           {idea.hook && <div className="mt-0.5 text-[15px] italic text-parchment/55">“{idea.hook}”</div>}
           {idea.why && <p className="mt-1 text-sm leading-relaxed">{idea.why}</p>}
+          {idea.score_parts?.perf?.why && <PerfWhy pts={idea.score_parts.perf.pts} why={idea.score_parts.perf.why} />}
           {idea.score_parts && <div className="mt-2 flex flex-wrap gap-1.5">{PARTS.filter(([k]) => idea.score_parts?.[k] !== undefined).map(([k, l]) => (
             <span key={k} className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-semibold text-ink-soft dark:bg-white/10 dark:text-parchment/70">{l} {idea.score_parts?.[k]}/5</span>))}</div>}
         </div>
@@ -131,5 +134,40 @@ function PickRow({ idea, rank }: { idea: Idea; rank: number }) {
         {idea.status === "dropped" && <Button size="sm" onClick={() => set("new")}><RotateCcw size={14} /> Back to picks</Button>}
       </div>
     </li>
+  );
+}
+
+// "Why this next": the performance part of an idea's score (scripts/perf_ideas.py → perf_insights → scripts/idea_bank.py)
+function PerfWhy({ pts, why }: { pts: number; why: string }) {
+  const c = pts > 0 ? "bg-emerald-600 text-white" : pts < 0 ? "bg-vermilion/15 text-vermilion" : "bg-black/5 text-ink-soft dark:bg-white/10 dark:text-parchment/70";
+  return (
+    <p className="mt-1.5 flex items-start gap-1.5 text-sm leading-snug">
+      <span className={`mt-px shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${c}`} title="Points from real performance">{pts > 0 ? `+${pts}` : pts}</span>
+      <span><b className="text-xs font-semibold uppercase tracking-wide text-parchment/55">Why this next · </b>{why}</span>
+    </p>
+  );
+}
+
+// planned reels the numbers favour (from the latest perf_insights; the fair rotation still decides the posting day)
+function NextUp() {
+  const q = usePerfInsight();
+  const s = q.data?.summary;
+  if (!s) return null;
+  const favoured = s.next.filter((x) => x.pts > 0).slice(0, 5);
+  if (!favoured.length && !s.suggest.length) return null;
+  return (
+    <Card>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-[0.16em]"><TrendingUp size={15} /> Why this next</h2>
+        <Link to="/stats" className="text-xs font-semibold text-gold-deep underline dark:text-gold">From {s.reels} posted reels · see Stats</Link>
+      </div>
+      {s.suggest.length > 0 && <ul className="grid gap-1 text-sm leading-relaxed">{s.suggest.slice(0, 3).map((t) => <li key={t}>• {t}</li>)}</ul>}
+      {favoured.length > 0 && <ul className="mt-2 grid gap-1.5">{favoured.map((x) => (
+        <li key={x.code} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <Link to={`/reels/${x.code}`} className="font-mono text-xs font-semibold text-gold-deep dark:text-gold">{x.code}</Link>
+          <span className="min-w-0 flex-1 truncate font-semibold">{x.title}</span>
+          <span className="text-xs text-parchment/55">{x.category} · {x.stage} · <b className="text-emerald-700 dark:text-emerald-400">+{x.pts}</b></span>
+        </li>))}</ul>}
+    </Card>
   );
 }

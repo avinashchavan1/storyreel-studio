@@ -11,8 +11,9 @@ import { FactCheck, HookOptions, StoryKit, useClaimProgress } from "../component
 import { KIND_LABEL, PLATFORMS, STAGES, type FileRow, type Publication, type Reel, type Stage } from "../lib/types";
 import { CHANNEL, IG, W } from "../lib/channel";
 import { useAutoSlot, type AutoSlotResult } from "../lib/autoSlot";
+import { PhotosTab } from "../components/PhotoFinder";
 
-const TABS = ["Publish", "Script", "Citations", "Files", "Notes"] as const;
+const TABS = ["Publish", "Script", "Citations", "Photos", "Files", "Notes"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function ReelDetail() {
@@ -65,6 +66,7 @@ export default function ReelDetail() {
           {tab === "Publish" && (produced ? <PublishTab r={r} files={files.data ?? []} /> : <Empty>This reel is still in the plan. Publishing opens once it's rendered.</Empty>)}
           {tab === "Script" && (r.script ? <ScriptTab r={r} /> : <Empty>No script yet. Plan note: {r.plan_note || "—"}</Empty>)}
           {tab === "Citations" && <FactCheck r={r} />}
+          {tab === "Photos" && <PhotosTab r={r} />}
           {tab === "Files" && <FilesTab files={files.data ?? []} loading={files.isLoading} />}
           {tab === "Notes" && <NotesTab r={r} />}
         </div>
