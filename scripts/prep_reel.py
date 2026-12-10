@@ -50,3 +50,10 @@ const SHOTS = kbAuto(VIS);
     open(f"{d}/src/shots.js", "w", encoding="utf-8").write(js)
     open(f"{SER}/research/{code}.md", "w", encoding="utf-8").write(research.strip() + "\n")
     print(code, "written:", sum(len(u) for s in out for u in s["units"]), "chars per take")
+    # Auto Vox per topic (owner, 10 Dec 2026): Vox-topic categories start from a Vox draft (the kbAuto file is kept as shots_kbauto_old.js)
+    try:
+        from channel import C as _C
+        _cats = {c["name"]: c["id"] for c in _C.get("categories", [])}
+        if _cats.get(json.load(open(f"{d}/src/script.json", encoding="utf-8")).get("category")) in _C.get("vox_categories", ["HIS", "MON", "WRD", "INV", "FIRST"]):
+            import subprocess; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "vox_draft.py"), code], check=False)
+    except Exception as e: print("vox draft skipped:", e)
