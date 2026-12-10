@@ -5,8 +5,10 @@
    Files <= 50 MB go to Supabase Storage (bucket reel-media); bigger masters go to GitHub Releases (scripts/release.py)."""
 import hashlib, json, mimetypes, os, sys, urllib.request, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import C, SID, SUPA, STUDIO, SER, REELS, HF_MASTERS, HANDLES
+from channel import refuse_if_published
 BASE = SUPA; H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected")}
 code, kind, path = sys.argv[1], sys.argv[2], sys.argv[3]; spec = sys.argv[4] if len(sys.argv) > 4 else None
+refuse_if_published(code, f"{kind} re-upload")   # published reels are frozen (owner, 10 Dec 2026)
 if kind == "preview" and os.path.getsize(path) > 50 * 1024 * 1024:   # long reels (~125 s+): the review copy is re-encoded to fit Storage
     import subprocess; web = path[:-4] + "_web.mp4"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", path, "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p",

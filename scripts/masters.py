@@ -5,11 +5,13 @@
 Hugging Face token + Supabase key are injected by the environment proxy (never stored in code)."""
 import json, os, sys, urllib.request, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import C, SID, SUPA, STUDIO, SER, REELS, HF_MASTERS, HANDLES
+from channel import refuse_if_published
 os.environ.setdefault("HF_TOKEN", "hf_proxyinjected000000000000000000000")
 from huggingface_hub import HfApi
 REPO = HF_MASTERS; SB = SUPA + "/rest/v1/"
 SHORT = "--short" in sys.argv; args = [a for a in sys.argv[1:] if a != "--short"]
 code = args[0]; st = args[1] if len(args) > 1 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "studio")
+refuse_if_published(code, "master re-upload")   # published reels are frozen (owner, 10 Dec 2026)
 out = os.path.join(REELS, code, "out")
 SPEC = {"master_instagram": ("INSTAGRAM", "1080×1920 · H.264 High CRF 12 · AAC 320k · Instagram & Facebook"),
         "master_youtube": ("YOUTUBE", "2160×3840 (4K) · H.264 High CRF 14 · AAC 384k · YouTube")}

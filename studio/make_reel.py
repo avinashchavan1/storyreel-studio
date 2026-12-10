@@ -222,6 +222,10 @@ def _run_chunks(jobs, stamp, workers=3):
             _mark(f, stamp)
 
 def render(reel):
+    try:   # published reels are frozen (owner, 10 Dec 2026)
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts")); from channel import refuse_if_published
+        refuse_if_published(os.path.basename(os.path.normpath(reel)), "re-render")
+    except ImportError: pass
     tl = json.load(open(os.path.join(reel, "src", "timeline.json"))); nf = round(tl["total"] * 24)
     out = os.path.join(os.path.abspath(reel), "out"); os.makedirs(out, exist_ok=True)
     env = dict(os.environ, REEL=os.path.abspath(reel))

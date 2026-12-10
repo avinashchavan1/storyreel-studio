@@ -40,3 +40,21 @@ if SID != MAIN_SID:                                       # a second series: its
 SUPA = C["infra"]["supabase_url"].rstrip("/")             # e.g. https://<ref>.supabase.co ; keys are network secrets (proxy-injected)
 HF_MASTERS = C["infra"]["hf_masters_repo"]
 HANDLES = C["handles"]
+
+
+# ---- Published reels are frozen (owner, 10 Dec 2026: "don't touch published reels") ----
+def published_stage(code):
+    """The reel's stage in the app ('published' once it is live). None if the app can't be reached."""
+    import urllib.request, urllib.parse
+    try:
+        q = f"{SUPA}/rest/v1/reels?select=stage&series_id=eq.{urllib.parse.quote(SID)}&code=eq.{urllib.parse.quote(code)}"
+        r = json.loads(urllib.request.urlopen(urllib.request.Request(q, headers={"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected"), "Authorization": "Bearer " + os.environ.get("SUPABASE_SECRET", "proxy-injected")}), timeout=30).read())
+        return r[0]["stage"] if r else None
+    except Exception:
+        return None
+
+def refuse_if_published(code, what="change"):
+    """Stop any re-render / re-upload of a reel that is already live. Override only on the owner's explicit request: ALLOW_PUBLISHED=1."""
+    if os.environ.get("ALLOW_PUBLISHED") == "1": return
+    if published_stage(code) == "published":
+        sys.exit(f"REFUSED: {code} is published (live). Published reels are frozen: no {what}. Set ALLOW_PUBLISHED=1 only if the owner asked for it.")
