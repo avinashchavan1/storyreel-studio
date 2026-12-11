@@ -58,3 +58,11 @@ def refuse_if_published(code, what="change"):
     if os.environ.get("ALLOW_PUBLISHED") == "1": return
     if published_stage(code) == "published":
         sys.exit(f"REFUSED: {code} is published (live). Published reels are frozen: no {what}. Set ALLOW_PUBLISHED=1 only if the owner asked for it.")
+
+
+def hf_space_check():
+    """Before an upload to Hugging Face: clear old versions once the account reaches channel.json → infra.hf_clean_at_gb (default 90 GB).
+    Never stops the upload; scripts/hf_storage.py says what it did."""
+    import subprocess
+    try: subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "hf_storage.py"), "check"], timeout=900)
+    except Exception as e: print(f"(storage check skipped: {type(e).__name__})")
