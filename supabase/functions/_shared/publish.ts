@@ -73,7 +73,7 @@ export async function runDue() {
 export const RETRY_MAX = 8, RETRY_WINDOW_H = 24;
 const RETRY_WAIT_MIN = (n: number) => (n <= 1 ? 15 : n === 2 ? 30 : 60);       // after the 1st failure 15 min, then 30, then hourly
 // failures a retry cannot fix: leave them for the owner (they show in the health banner)
-export const NO_RETRY = /Tick the citation check|No \w+ master attached|Connect \w+ first|Cancelled by the owner|reel not found|post to YouTube only|Auto-posting is available/i;
+export const NO_RETRY = /Tick the citation check|No \w+ master attached|Connect \w+ first|Cancelled by the owner|reel not found|post to YouTube only|Auto-posting is available|invalidDescription|invalidTitle|invalidTags/i;   // YouTube metadata errors fail the same way every retry
 // a job that got this far may already be live: never retry it (no duplicate posts)
 export const MAYBE_LIVE = /YouTube has the video|Uploaded video|Instagram published media|Published reel|Published Facebook reel|Upload complete; Facebook is processing|first comment posted/i;
 export async function retryFailed() {
