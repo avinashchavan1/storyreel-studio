@@ -22,7 +22,7 @@ def copy(src, dst):
 
 def guard_words():
     C = json.load(open(os.path.join(ROOT, "channel.json"), encoding="utf-8"))
-    w = {C["name"], C["id"], C["series"]["id"], C["series"]["name"], C["infra"]["supabase_ref"], C["infra"]["hf_masters_repo"], C["infra"]["netlify_site_id"],
+    w = {C["name"], C["id"], C["series"]["id"], C["series"]["name"], C["infra"]["supabase_ref"], C["infra"]["hf_masters_repo"], C["infra"]["netlify_site_id"], C["infra"].get("vercel_project_id", "-"), C["infra"].get("vercel_team_id", "-"),
          C["owner"]["contact_email"], C["app_url"].split("//")[-1]} | {h["handle"] for h in C["handles"].values()}
     g = os.path.join(ROOT, ".template_guard")
     if os.path.exists(g): w |= {l.strip() for l in open(g, encoding="utf-8") if l.strip() and not l.startswith("#")}
