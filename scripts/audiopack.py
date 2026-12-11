@@ -17,6 +17,7 @@ SKIP = ("raw", "score_takes")          # raw = re-derivable intermediates; score
 api = HfApi()
 
 def push(code):
+    from channel import hf_space_check; hf_space_check()   # clear old versions at 90 GB (owner, Dec 11 2026)
     a = os.path.join(reels, code, "audio")
     if not os.path.isdir(a): print("no audio for", code); return
     tmp = os.path.join(tempfile.gettempdir(), f"{code}_audio.tar.gz")

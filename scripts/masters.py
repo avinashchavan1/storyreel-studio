@@ -12,6 +12,7 @@ REPO = HF_MASTERS; SB = SUPA + "/rest/v1/"
 SHORT = "--short" in sys.argv; args = [a for a in sys.argv[1:] if a != "--short"]
 code = args[0]; st = args[1] if len(args) > 1 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "studio")
 refuse_if_published(code, "master re-upload")   # published reels are frozen (owner, 10 Dec 2026)
+from channel import hf_space_check; hf_space_check()   # clear old versions at 90 GB (owner, Dec 11 2026)
 out = os.path.join(REELS, code, "out")
 SPEC = {"master_instagram": ("INSTAGRAM", "1080×1920 · H.264 High CRF 12 · AAC 320k · Instagram & Facebook"),
         "master_youtube": ("YOUTUBE", "2160×3840 (4K) · H.264 High CRF 14 · AAC 384k · YouTube")}

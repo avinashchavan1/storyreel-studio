@@ -150,3 +150,8 @@ Each rule has a mechanism in the engine; keep both.
     never remake, re-render, re-upload its media/masters/audio or edit its sources: what is live is what the studio keeps.
     `make_reel.py render`, `scripts/media.py` and `scripts/masters.py` refuse a published reel (`channel.refuse_if_published`);
     override with `ALLOW_PUBLISHED=1` only when the owner explicitly asks for that reel. Improvements go to unpublished reels and new ones.
+46. **Hugging Face storage: clear at 90 GB (owner, 11 Dec 2026).** Masters and audio packs live in private Hugging Face repos (free limit
+    100 GB). Replaced or deleted files keep counting until their old versions are deleted outright, so `scripts/masters.py` and
+    `scripts/audiopack.py push` run `scripts/hf_storage.py check` before every upload: at `channel.json → infra.hf_clean_at_gb` (default 90)
+    it deletes the old versions (objects no file points to any more; every file in use stays). If the account is still at the threshold
+    with none left, it says so: ask the owner what to remove or whether to upgrade. `python3 scripts/hf_storage.py` reports the space.
