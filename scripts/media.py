@@ -23,8 +23,10 @@ def rest(method, q, body=None, prefer="return=representation"):
     b = urllib.request.urlopen(r, timeout=60).read(); return json.loads(b) if b else None
 reel = rest("GET", f"reels?select=id,stage&series_id=eq.{SID}&code=eq.{code}")[0]
 prev = rest("GET", f"files?select=sha256&reel_id=eq.{reel['id']}&kind=eq.{kind}&store=eq.supabase&path=eq.{urllib.parse.quote(key)}") or []
-# owner's rule: an APPROVED reel whose video/cover changes goes back to REVIEW (it must be re-approved before posting)
-if kind in ("preview", "final", "poster", "thumbnail") and reel.get("stage") == "approved" and prev and prev[0].get("sha256") != sha:
+same = rest("GET", f"files?select=sha256&reel_id=eq.{reel['id']}&kind=eq.{kind}&sha256=eq.{sha}") or []   # this exact file was already there (any name)
+# owner's rule: an APPROVED reel whose video/cover changes goes back to REVIEW (it must be re-approved before posting).
+# Compare against ANY earlier file of this kind for the reel, not only one with the same name (11 Dec 2026: a renamed preview slipped through).
+if kind in ("preview", "final", "poster", "thumbnail") and reel.get("stage") == "approved" and not same:
     rest("PATCH", f"reels?id=eq.{reel['id']}", {"stage": "review", "reviewed": False, "reviewed_at": None}, "return=minimal")
     rest("POST", "activity", [{"actor": "claude", "action": "back_to_review", "detail": {"reel": code, "why": f"new {kind} uploaded after approval"}}], "return=minimal")
     print(f"{code}: was approved; the {kind} changed, so it is back in REVIEW")
