@@ -59,7 +59,9 @@ export function useForYou() {
     // 6. Claude's asks
     // approvals are never asks: the reel's own review item above appears and disappears with its stage (owner, Nov 28 2026)
     const gone = new Set((reels.data ?? []).filter((r) => r.stage === "published").map((r) => r.code));   // an ask about a reel that is already out is stale
-    for (const a of acts.data ?? []) if (!a.done_at && !(a.reel_code && gone.has(a.reel_code)) && !/-(re)?approve$/.test(a.key ?? "") && !/^(re-?)?approve\b/i.test(a.title)) out.push({ id: `ask-${a.id}`, pri: (Math.min(3, Math.max(1, a.priority)) as 1 | 2 | 3), icon: Circle, title: a.title, detail: a.detail, link: a.link ?? (a.reel_code ? `/reels/${a.reel_code}` : null), when: a.due, action: a });
+    const reviewed = new Set((reels.data ?? []).filter((r) => ["approved", "published"].includes(r.stage)).map((r) => r.code));   // a "Review X" ask ends when X is approved
+    const isReview = (a: OwnerAction) => /^review-/.test(a.key ?? "") || /^review\b/i.test(a.title);
+    for (const a of acts.data ?? []) if (!a.done_at && !(a.reel_code && gone.has(a.reel_code)) && !(a.reel_code && reviewed.has(a.reel_code) && isReview(a)) && !/-(re)?approve$/.test(a.key ?? "") && !/^(re-?)?approve\b/i.test(a.title)) out.push({ id: `ask-${a.id}`, pri: (Math.min(3, Math.max(1, a.priority)) as 1 | 2 | 3), icon: Circle, title: a.title, detail: a.detail, link: a.link ?? (a.reel_code ? `/reels/${a.reel_code}` : null), when: a.due, action: a });
     return out.sort((a, b) => a.pri - b.pri || (a.when ?? "9").localeCompare(b.when ?? "9"));
   }, [reels.data, pubs.data, acts.data, health.data, ws.data]);
   return { items, loading: reels.isLoading || pubs.isLoading || acts.isLoading, error: reels.error || pubs.error || acts.error, done: (acts.data ?? []).filter((a) => a.done_at).slice(0, 8) };
