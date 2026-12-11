@@ -2,7 +2,7 @@
 # Build the app and deploy it. Host: channel.json → infra.app_host ("vercel" default, or "netlify").
 #   vercel : scripts/deploy_vercel.py → project infra.vercel_project (token = network secret for api.vercel.com)
 #   netlify: site infra.netlify_site_id (token = network secret for api.netlify.com)
-# Tokens are injected by the environment proxy; never put them in code.
+# Tokens are injected by the environment proxy (Vercel fallback: env var VERCEL_TOKEN); never put them in code.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 HOST=$(python3 -c "import json;print(json.load(open('channel.json'))['infra'].get('app_host','vercel'))")
