@@ -3,13 +3,14 @@
 
 channel.json → infra.vercel_project (project name, also gives <name>.vercel.app), optional infra.vercel_team_id.
 The Vercel token is a network secret on the cloud environment (host api.vercel.com, header Authorization);
-code only sends the placeholder "proxy-injected". Usage: python3 scripts/deploy_vercel.py [--no-build]
+code only sends the placeholder "proxy-injected". Fallback: environment variable VERCEL_TOKEN (when the app
+offers no Network secrets section). Usage: python3 scripts/deploy_vercel.py [--no-build]
 """
 import hashlib, json, os, subprocess, sys, time, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = "https://api.vercel.com"
-HDR = {"Authorization": "Bearer proxy-injected"}
+HDR = {"Authorization": "Bearer " + (os.environ.get("VERCEL_TOKEN") or "proxy-injected")}
 
 
 def call(method, path, body=None, headers=None, team=None):
