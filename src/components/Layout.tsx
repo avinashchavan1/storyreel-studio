@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Activity, BadgeCheck, BarChart3, BookOpen, CalendarRange, Clapperboard, Home, Inbox, KanbanSquare, Library, Lightbulb, ListOrdered, LogOut, MonitorPlay, Plug, Radar, Settings, TrendingUp, Users, type LucideIcon } from "lucide-react";
+import { FileSearch, Activity, BadgeCheck, BarChart3, BookOpen, CalendarRange, Clapperboard, Home, Inbox, KanbanSquare, Library, Lightbulb, ListOrdered, LogOut, MonitorPlay, Plug, Radar, Settings, TrendingUp, Users, type LucideIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { setPeerLayer } from "../lib/bestTime";
@@ -28,6 +28,7 @@ export const HUBS: Hub[] = [
   { key: "analytics", label: "Analytics", icon: BarChart3, pages: [
     { to: "/analytics", label: "Overview", icon: TrendingUp },
     { to: "/stats", label: "Reel stats", icon: BarChart3 },
+    { to: "/analysis", label: "Analysis", icon: FileSearch },
     { to: "/best-time", label: "Best time", icon: Radar } ] },
   { key: "library", label: "Library", icon: Library, pages: [
     { to: "/longform", label: "Long-form", icon: MonitorPlay },

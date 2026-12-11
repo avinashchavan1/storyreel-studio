@@ -60,6 +60,7 @@ export function WhatWorks() {
       {hints.length > 0 && <p className="mt-3 text-xs text-parchment/55"><b>Early hints (1 reel each):</b> {hints.map((b) => `${b.key} ${x(b.idx)}`).join(" · ")}</p>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-parchment/55">
         <span>1.00× = a typical post on that platform at 48 h · n = reels (slots: posts)</span>
+        <Link to="/analysis" className="inline-flex items-center gap-1 font-semibold text-gold-deep underline dark:text-gold">Full analysis</Link>
         <Link to="/ideas" className="inline-flex items-center gap-1 font-semibold text-gold-deep underline dark:text-gold"><Lightbulb size={13} /> What to make next</Link>
       </div>
     </Card>

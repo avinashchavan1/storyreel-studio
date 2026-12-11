@@ -18,6 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel imp
 KEY = os.environ.get("SUPABASE_SECRET", "proxy-injected")
 H = {"apikey": KEY, "Authorization": f"Bearer {KEY}", "Content-Type": "application/json"}
 IST = timezone(timedelta(hours=5, minutes=30))
+MIN_AGE_D = 2                               # posts younger than this (days) are shown but not compared: their views are still climbing
+LAUNCH_DAYS = 3                             # the channel's first days got almost no reach; deep_checks re-tests hook types without them
 MIN_N = 2                                   # a bucket needs this many reels before it can win or lose
 UP, DOWN = 1.15, 0.85                       # index above/below which a bucket (n >= MIN_N) counts as over/under-performing
 CAT_PTS, STYLE_PTS = (-4, 8), (-2, 3)       # score points an idea can gain/lose (on the 0-100 virality score)
@@ -94,16 +96,18 @@ def analyse(reels, pubs, log, now=None):
         posts.append({"reel_id": p["reel_id"], "code": r["code"], "platform": p["platform"], "posted_at": p["posted_at"], "views": views,
                       "v48": v48 if v48 is not None else views, "v48_at_h": at_h, "per_day": round(views / age, 1), "age_days": round(age, 1),
                       "er": eng / views if views else None, "retention": (s.get("avg_view_pct") or None) if p["platform"] == "youtube" else None,   # 0 = not computed yet
-                      "slot": f"{WEEKDAYS[lt.weekday()]} {lt.hour:02d}:00", "weekday": WEEKDAYS[lt.weekday()], "hour": lt.hour})
+                      "slot": f"{WEEKDAYS[lt.weekday()]} {lt.hour:02d}:00", "weekday": WEEKDAYS[lt.weekday()], "hour": lt.hour,
+                      "likes": num(s.get("likes")), "comments_real": max(0, num(s.get("comments")) - 1), "shares": num(s.get("shares")),
+                      "saves": num(s.get("saved")), "avg_view_s": num(s.get("avg_view_s")) or None})
     # platforms whose views can be read: at least 2 posts with views > 0
     plats, skipped = {}, {}
     for pl in sorted({x["platform"] for x in posts}):
         xs = [x for x in posts if x["platform"] == pl]
-        live = [x["v48"] for x in xs if x["v48"] > 0]
+        live = [x["v48"] for x in xs if x["v48"] > 0 and x["age_days"] >= MIN_AGE_D]
         if len(live) < 2: skipped[pl] = f"{len(xs)} posts, views read as 0 (the API isn't returning views)"; continue
         plats[pl] = {"posts": len(xs), "median_v48": statistics.median(live), "median_views": statistics.median([x["views"] for x in xs]),
                      "total_views": sum(x["views"] for x in xs), "er": mean([x["er"] for x in xs])}
-    for x in posts: x["idx"] = x["v48"] / plats[x["platform"]]["median_v48"] if x["platform"] in plats else None
+    for x in posts: x["idx"] = x["v48"] / plats[x["platform"]]["median_v48"] if x["platform"] in plats and x["age_days"] >= MIN_AGE_D else None
     # one row per reel
     per = defaultdict(list)
     for x in posts: per[x["reel_id"]].append(x)
@@ -118,7 +122,12 @@ def analyse(reels, pubs, log, now=None):
                      "idx": round(gmean([x["idx"] for x in used]), 2) if used else None,
                      "views": {x["platform"]: x["views"] for x in xs}, "v48": {x["platform"]: x["v48"] for x in xs},
                      "er": round(mean([x["er"] for x in used]), 4) if used and mean([x["er"] for x in used]) is not None else None,
-                     "retention": next((x["retention"] for x in xs if x["retention"]), None), "posted": min(x["posted_at"] for x in xs)})
+                     "retention": next((x["retention"] for x in xs if x["retention"]), None), "posted": min(x["posted_at"] for x in xs),
+                     "avg_view_s": next((x["avg_view_s"] for x in xs if x["platform"] == "youtube" and x["avg_view_s"]), None),
+                     "likes": sum(x["likes"] for x in xs), "comments_real": sum(x["comments_real"] for x in xs),
+                     "shares": sum(x["shares"] for x in xs), "saves": sum(x["saves"] for x in xs),
+                     "pidx": {x["platform"]: round(x["idx"], 2) for x in used},
+                     "contrast": (s.get("contrast") if isinstance(s.get("contrast"), (int, float)) else None)})
     rows = [r for r in rows if r["idx"] is not None]
     rows.sort(key=lambda r: -r["idx"])
 
@@ -232,6 +241,29 @@ def write_md(path, summary):
           f"(Vox vs photo + clip), 0 when a bucket has fewer than {MIN_N} reels. Points = 8 × log2(index) × n/(n+2) (style: 4 ×), so 2× over 3 reels ≈ +5 and one lucky reel can't swing it. Bucket indexes are geometric means, so a single viral post doesn't make a whole bucket look strong.", ""]
     open(path, "w", encoding="utf-8").write("\n".join(L))
 
+def deep_checks(rows, plats):
+    """the content-framework analysis (CONTENT_FRAMEWORK.md): breakouts per platform, engagement totals, a launch-week check on
+    hook types (the first week's reels get almost no reach, which can make any early pattern look real), and whether the
+    CONTRAST score in script.json predicts views. Stored with every run so later runs can be compared with earlier ones."""
+    out = {"breakouts": {}, "engagement": {}, "hook_excl_launch": [], "contrast": None, "notes": []}
+    for pl, st in plats.items():
+        out["breakouts"][pl] = [{"code": r["code"], "title": r["title"], "x": r["pidx"][pl], "views": r["views"].get(pl)}
+                                for r in sorted(rows, key=lambda r: -r["pidx"].get(pl, 0)) if r["pidx"].get(pl, 0) >= 3]
+    out["engagement"] = {k: sum(r[k] for r in rows) for k in ("likes", "comments_real", "shares", "saves")}
+    if rows and out["engagement"]["comments_real"] == 0: out["notes"].append(f"No real comments yet on any of {len(rows)} reels (our own first comment isn't counted).")
+    if rows:
+        first = min(ts(r["posted"]) for r in rows); late = [r for r in rows if ts(r["posted"]) >= first + timedelta(days=LAUNCH_DAYS)]
+        g = defaultdict(list)
+        for r in late: g[r["hook_type"]].append(r["idx"])
+        out["hook_excl_launch"] = sorted([{"key": k, "n": len(v), "idx": round(gmean(v), 2)} for k, v in g.items()], key=lambda b: -b["idx"])
+        if len(out["hook_excl_launch"]) >= 2: out["notes"].append("Hooks without launch week: " + ", ".join(f"{b['key']} {b['idx']:.2f}× (n={b['n']})" for b in out["hook_excl_launch"]) + ".")
+    cs = [(r["contrast"], math.log(max(r["idx"], 0.05))) for r in rows if r.get("contrast") is not None]
+    if len(cs) >= 5 and len({a for a, _ in cs}) > 1:
+        out["contrast"] = {"n": len(cs), "corr": round(statistics.correlation([a for a, _ in cs], [b for _, b in cs]), 2)}
+        out["notes"].append(f"CONTRAST score vs views: correlation {out['contrast']['corr']:+.2f} over {len(cs)} reels.")
+    else: out["contrast"] = {"n": len(cs), "corr": None}
+    return out
+
 def main():
     dry = "--dry" in sys.argv
     reels, pubs, log = load()
@@ -259,7 +291,11 @@ def main():
         un = [c for c, b in boost["category"].items() if b["n"] == 0]
         if un: sug.append(f"Untested so far: {', '.join(un[:8])}{'…' if len(un) > 8 else ''}; the rotation will tell us.")
         if "vox" not in sb: sug.append("Post the first Vox reels (history, money, words, inventions, firsts) so style can be compared.")
-    summary = {"at": datetime.now(timezone.utc).isoformat(), "series_id": SID, "reels": len(rows), "posts": len(posts), "min_n": MIN_N,
+    deep = deep_checks(rows, plats)
+    head += deep["notes"]
+    fw = os.path.join(SER, "CONTENT_FRAMEWORK.md")
+    summary = {"deep": deep, "framework_md": open(fw, encoding="utf-8").read() if os.path.exists(fw) else None,
+               "at": datetime.now(timezone.utc).isoformat(), "series_id": SID, "reels": len(rows), "posts": len(posts), "min_n": MIN_N,
                "platforms": plats, "skipped": skipped, "by": by, "length_corr": corr, "time_trend": trend, "rows": rows, "boost": boost,
                "headline": head, "suggest": sug, "next": nxt[:20],
                "top": [{k: r[k] for k in ("code", "title", "category", "idx")} for r in rows[:3]],
