@@ -18,6 +18,7 @@ import SettingsPage from "./pages/Settings";
 import Timeline from "./pages/Timeline";
 import World from "./pages/World";
 import Stats from "./pages/Stats";
+import Analysis from "./pages/Analysis";
 import ForYou from "./pages/ForYou";
 import Timing from "./pages/Timing";
 import { WorkPage } from "./components/WorkBar";
@@ -47,6 +48,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="analytics" element={<Dashboard />} />
               <Route path="timeline" element={<Timeline />} />
               <Route path="stats" element={<Stats />} />
+              <Route path="analysis" element={<Analysis />} />
               <Route path="for-you" element={<ForYou />} />
               <Route path="actions" element={<Navigate to="/for-you" replace />} />
               <Route path="best-time" element={<Timing />} />
