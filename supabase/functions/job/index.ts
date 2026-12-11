@@ -68,7 +68,8 @@ Deno.serve(async (req) => {
       if (b.status === "done" || b.status === "failed") {
         patch.status = b.status; patch.finished_at = new Date().toISOString(); patch.token_hash = null;   // token is single-use
         const pub: Record<string, unknown> = { reel_id: job.reel_id, platform: job.platform, state: b.status === "done" ? "posted" : "failed" };
-        if (b.status === "done") { pub.post_url = b.result_url ?? null; pub.posted_at = new Date().toISOString(); pub.external_id = b.external_id ?? null; }
+        if (b.status === "done") { pub.post_url = b.result_url ?? null; pub.posted_at = new Date().toISOString(); pub.external_id = b.external_id ?? null; pub.last_error = null; }
+        else pub.last_error = String(b.log ?? "The publisher failed without a message").replace(/^FAILED:\s*/, "").slice(0, 600);   // shown on the reel page, For You and Stats (a failure reason was only in the run log)
         await admin.from("publications").upsert(pub, { onConflict: "reel_id,platform" });
         await admin.from("activity").insert({ actor: "publisher", reel_id: job.reel_id, action: `${job.platform}: ${b.status === "done" ? "posted" : "posting failed"}`, detail: { url: b.result_url ?? null } });
         // "published" is set by the database trigger publications_mark_published once Instagram AND YouTube are posted
