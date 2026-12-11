@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Build the app and deploy it to the channel's Netlify site (channel.json → infra.netlify_site_id, app_url)
-# (Netlify token is injected by the environment proxy; never put it in code.)
+# Build the app and deploy it. Host: channel.json → infra.app_host ("vercel" default, or "netlify").
+#   vercel : scripts/deploy_vercel.py → project infra.vercel_project (token = network secret for api.vercel.com)
+#   netlify: site infra.netlify_site_id (token = network secret for api.netlify.com)
+# Tokens are injected by the environment proxy; never put them in code.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+HOST=$(python3 -c "import json;print(json.load(open('channel.json'))['infra'].get('app_host','vercel'))")
+if [ "$HOST" = vercel ]; then exec python3 scripts/deploy_vercel.py "$@"; fi
 SITE=$(python3 -c "import json;print(json.load(open('channel.json'))['infra']['netlify_site_id'])")
 URL=$(python3 -c "import json;print(json.load(open('channel.json'))['app_url'])")
 npm run build

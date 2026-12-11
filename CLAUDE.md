@@ -32,7 +32,7 @@ If `channel.json` still says "example", run `bash scripts/setup.sh` first.
   - `engine/js` renderer (Playwright canvas), `engine/py` audio (ElevenLabs TTS + music, take picker, mixing, covers).
   - `engine/art/{rigs,sets,templates}.js`: the shared art library (figures, sets, cards). Load order per reel: reel/src > series/art > engine/art > engine/js.
   - `series/<id>/`: series.json, plan, cast/, art/ (series characters on top of the library), research/, reels/<ID>/src/{script.json,shots.js,timeline.json}.
-- `src/`: the studio app (React + Vite + Tailwind; Supabase). Deploy: `bash scripts/deploy.sh` (Netlify).
+- `src/`: the studio app (React + Vite + Tailwind; Supabase). Deploy: `bash scripts/deploy.sh` (Vercel by default; `infra.app_host`, Netlify still supported).
 - `supabase/`: migrations + edge functions (studio, job, oauth); function secrets: APP_URL, GITHUB_REPO, HF_MASTERS_REPO, IG_HANDLE.
 - `scripts/`: sync.py (studio → app DB), media.py, masters.py (HF masters repo), audiopack.py, cast_media.py, status.py, publish_job.py,
   source_verse.py, setup.sh (new channel), channel.py (loads channel.json), media_index.py (writes series/<id>/MEDIA.md + media.json: links to every master, audio pack and live post; run after uploads/posts).

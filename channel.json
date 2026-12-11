@@ -45,7 +45,9 @@
   "supabase_ref": "YOUR-PROJECT-REF",
   "supabase_url": "https://YOUR-PROJECT-REF.supabase.co",
   "hf_masters_repo": "your-hf-user/example-masters",
-  "netlify_site_id": "YOUR-NETLIFY-SITE-ID",
+  "app_host": "vercel",
+    "vercel_project": "your-channel-studio",
+    "netlify_site_id": "YOUR-NETLIFY-SITE-ID",
   "supabase_publishable_key": "sb_publishable_YOUR_KEY",
   "github_repo": "your-github-user/your-channel-studio"
  },

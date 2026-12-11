@@ -53,9 +53,9 @@ Now set up the channel's own infrastructure (one-time):
     → function secrets: APP_URL, GITHUB_REPO, HF_MASTERS_REPO, IG_HANDLE=$IG
     → SQL: insert into public.app_admins (email) values ('$EMAIL');
     → put the project ref, URL and publishable key in channel.json → infra.
- 2. Netlify: new site → its id in channel.json → infra.netlify_site_id, your domain in app_url; bash scripts/deploy.sh
+ 2. Vercel: project name in channel.json → infra.vercel_project, https://<name>.vercel.app in app_url; bash scripts/deploy.sh (Netlify: infra.app_host "netlify" + netlify_site_id)
  3. Hugging Face: a private dataset repo for masters + audio packs → channel.json → infra.hf_masters_repo
- 4. Network secrets on the cloud environment (never in code): ElevenLabs, Supabase, Netlify, Hugging Face.
+ 4. Network secrets on the cloud environment (never in code): ElevenLabs, Supabase, Vercel (api.vercel.com, header Authorization) or Netlify, Hugging Face.
  5. Audition a narrator (4–6 ElevenLabs voices on one line) → $S/cast/cast.json; lock major characters as they appear.
  6. python3 scripts/sync.py   (fills the app), then in Claude Code: "next reel".
 TXT
