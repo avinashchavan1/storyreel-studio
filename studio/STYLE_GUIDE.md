@@ -90,6 +90,45 @@ retellings, we never mock the tradition or the people who believe them.
   - `sourceCard()` and `endCard()` are mandatory and identical in every reel.
   - `titleShot()` is a generic shot that shows big text over a painted backdrop.
 
+## 5a. The clean hi-fi look (default for every new render since Dec 12 2026)
+
+The owner's words: "characters and environment look clean and smooth". `LOOK=clean` (engine/art/looks.js) and `engine/art/hifi.js`.
+Section 5 above is the older painted finish (`LOOK=smooth`): posted reels keep it; new reels never use it.
+
+**Never:** rough or boiling edges, paper or brush texture, pulsing light, drifting dust specks, warm glow washes on cuts,
+paint-bleed transitions, zoom steps in and out, handheld sway. Nothing on screen should "breathe" unless it is a person.
+
+**Characters (proportions and finish)**
+- Heads stay the rig's size; eyes are drawn about 15% larger than the old rig, almond-shaped, with an iris gradient, a pupil,
+  two catchlights, a lid shadow and an upper lid line whose wing points away from the nose (women: a longer wing).
+- Soft cheek blush (rose on blue skin), a nose shadow, a forehead highlight, an under-lip shadow. Not on demons or vanaras.
+- Hands have real fingers: palm, fist with knuckles, point, relaxed. Namaste stays the two-palm shape.
+- Every figure gets a form shadow on the side away from the light, a thin lit edge on the light side, rounded (cylinder) arms
+  and legs, and a warm dark-brown outline (`#3a2418`, 1.3 px at full size).
+- Locked looks still win: skin, cloth, crown and colours come from `series.json → character_looks` and the series cast.
+  Ask the owner before choosing a MAJOR character's look, as always.
+- Acting: pose to pose with `act()`, eased. Gestures: stand, bow, namaste, bless, point, kneel, weep, embrace, strike, turn,
+  explain, present, think, raise, heart, shield, wonder. Change pose on a beat of the narration, not mid-word; blink every 3-5 s.
+
+**Sets**
+- Built in layers (sky, far, mid, foreground). Far layers fade into aerial haze (the library colour, the reel palette's, or the
+  set's own horizon colour lifted toward pale sky); the near foreground (grass, leaves) is slightly out of focus.
+- Sets are a little less saturated (0.86) than the characters, so people read first. Characters keep their full colour.
+- One mood palette per reel, set in script.json `"palette"`: dawn, day, dusk, night, devotion, court, battle, forest, sorrow, storm.
+  Pick the one that fits the story's main moment; leave it out for neutral daylight.
+
+**Camera and framing (phone first)**
+- One slow push per shot (1.06 → 1.16), aimed at the main face and easing it toward the upper third. The camera keeps the same
+  person for the whole shot. Shot 1 opens a little closer (the hook). No other camera moves, except a short shake on an impact.
+- Faces stay out of the caption band (about 74-82% of the height) and the bottom ~22% (platform buttons). Place figures so the
+  face sits between 25% and 55% of the height. Big faces beat wide shots: a face should fill at least 1/12 of the frame width.
+
+**Picture**
+- New reels render at 30 fps (script.json `"fps": 30`); old reels stay at 24.
+- The art is sharpened lightly when it is placed in the frame (SVG `#sharp`), which undoes the softening from the camera push;
+  captions and cards are not sharpened.
+- Cuts: plain cross-fades. Reveals use a dissolve, not a glow.
+
 ## 6. Sound
 
 - **Score:** synthesised Indian palette: tanpura drone (bed), bansuri phrases (Shivaranjani colour), tabla for chases, strings, choir and taiko for reveals. No samples, so there are no licence or Content ID problems.

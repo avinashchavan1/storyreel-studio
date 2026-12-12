@@ -18,7 +18,7 @@ def setup(reel):
     return reel, short, tl, mix, rid
 
 def cut(reel, look, workers=3):
-    reel, short, tl, mix, rid = setup(reel); nf = round(tl["total"] * 24)
+    reel, short, tl, mix, rid = setup(reel); nf = round(tl["total"] * tl.get("fps", 24))
     out = os.path.join(reel, "out"); tmp = os.path.join(out, "lab_" + look); os.makedirs(tmp, exist_ok=True)
     final = os.path.join(out, f"{rid}_LOOK_{look}.mp4")
     if os.path.exists(final): print("done", final); return final

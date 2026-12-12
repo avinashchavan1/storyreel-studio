@@ -38,7 +38,7 @@ function finishArt(ctx, n, i, t, S) {
     // gouache finish: rough painted edges (boiling on threes), brush drag, paper grain, vignette
     if (cam) { ctx.save(); ctx.translate(FW / 2 + (cam.dx || 0), FH / 2 + (cam.dy || 0)); ctx.rotate(cam.rot || 0); ctx.scale(cam.z || 1, cam.z || 1); ctx.translate(-FW / 2, -FH / 2); }
     const clean = LK && LK.clean;   // the clean look: no rough edges, no brush/grain texture (nothing redrawn every few frames)
-    ctx.filter = (clean ? '' : `url(#rough${k})`) + (post.sat !== 1 ? ` saturate(${post.sat})` : '') || 'none'; ctx.drawImage(scene, cr.x, cr.y, FW, FH, -10, -18, FW + 20, FH + 36); ctx.filter = 'none';
+    ctx.filter = (clean ? (LK.sharpen ? 'url(#sharp)' : '') : `url(#rough${k})`) + (post.sat !== 1 ? ` saturate(${post.sat})` : '') || 'none'; ctx.drawImage(scene, cr.x, cr.y, FW, FH, -10, -18, FW + 20, FH + 36); ctx.filter = 'none';
     if (cam) ctx.restore();
     if (LK && LK.classic) lookOverlay(ctx, n, t, cam, sh, u);   // a 'classic' look's motion extras (dust motes) under the paper texture
     if (!clean) {

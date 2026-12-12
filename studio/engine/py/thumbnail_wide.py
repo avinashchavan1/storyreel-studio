@@ -24,8 +24,12 @@ def font(name, size, var=None):
     sys.exit(f"font {name} missing")
 def rgb(h, a=255): h = h.lstrip("#"); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (a,)
 
+def reel_fps():   # 24 for old reels, 30 for new ones (timeline.json "fps")
+    try: return json.load(open(os.path.join(REEL, "src", "timeline.json"))).get("fps", 24)
+    except Exception: return 24
+
 def clean_frame():
-    fr = str(T.get("frame", "3s")); fps = 24
+    fr = str(T.get("frame", "3s")); fps = reel_fps()
     n = round(float(fr[:-1]) * fps) if fr.endswith("s") else int(fr)
     p = os.path.join(REEL, "frames", f"clean_{n:04d}.png")
     if not os.path.exists(p):

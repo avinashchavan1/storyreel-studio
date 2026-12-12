@@ -115,9 +115,9 @@ def draft(reel):
     s = json.load(open(os.path.join(reel, "src", "script.json"), encoding="utf-8")); t = 0.0; shots = []
     for sh in s["shots"]:
         sp = len(re.sub(r"[\s,।?!…]", "", sh["hi"])) / 11.0 if sh.get("voice") else 0.0      # Rudra's dramatic pace ~11 chars/s
-        d = round(max(sh.get("min", 0), sh.get("lead", 0.3) + sp + sh.get("tail", 0.3)) * 24) / 24
+        d = round(max(sh.get("min", 0), sh.get("lead", 0.3) + sp + sh.get("tail", 0.3)) * s.get("fps", 24)) / s.get("fps", 24)
         shots.append({**{k: sh[k] for k in ("id", "voice", "en", "hi", "card", "label", "scene", "cite", "quote", "sloka", "act", "beat", "link", "units", "cta", "reveal", "art_from", "proof") if k in sh}, "start": round(t, 4), "dur": d, "vStart": round(t + sh.get("lead", 0.3), 4), "speech": round(sp, 3), "sent": [0.0]}); t += d
-    json.dump({"fps": 24, "shots": shots, "total": round(t, 4), "source_card": s.get("source_card"), "acts": s.get("acts"), "frame": s.get("frame", "tall"), "reel": s["reel"], "draft": True}, open(os.path.join(reel, "src", "timeline.json"), "w"), ensure_ascii=False, indent=1)
+    json.dump({"fps": s.get("fps", 24), "palette": s.get("palette"), "shots": shots, "total": round(t, 4), "source_card": s.get("source_card"), "acts": s.get("acts"), "frame": s.get("frame", "tall"), "reel": s["reel"], "draft": True}, open(os.path.join(reel, "src", "timeline.json"), "w"), ensure_ascii=False, indent=1)
     print(f"draft timeline {t:.1f}s")
 
 def sheet(reel):
@@ -185,7 +185,7 @@ def draft_timeline(reel):
         lead, tail = sh.get("lead", 0.25), sh.get("tail", 0.3); dur = max(sh.get("min", 0), lead + acc + tail)
         shots.append({k: sh[k] for k in ("id", "voice", "en", "hi", "card", "label", "scene", "cite", "quote", "sloka", "act", "beat", "link", "units", "cta", "reveal", "art_from", "proof") if k in sh} | {"env": [], "sent": sent, "start": round(t, 4), "dur": round(dur, 4), "vStart": round(t + lead, 4), "aStart": round(t + lead, 4), "speech": round(acc, 3)})
         t += dur
-    tl = {"fps": 24, "shots": shots, "total": round(t, 4), "source_card": s.get("source_card"), "acts": s.get("acts"), "frame": s.get("frame", "tall"), "reel": s["reel"], "draft": True}
+    tl = {"fps": s.get("fps", 24), "palette": s.get("palette"), "shots": shots, "total": round(t, 4), "source_card": s.get("source_card"), "acts": s.get("acts"), "frame": s.get("frame", "tall"), "reel": s["reel"], "draft": True}
     json.dump(tl, open(os.path.join(reel, "src", "timeline.json"), "w"), ensure_ascii=False); print(f"draft timeline {t:.1f}s (estimated; `pick` writes the real one)")
 
 # ---- resumable renders: a finished piece gets <file>.done holding a stamp of its inputs; a re-run skips it while the stamp matches
@@ -226,7 +226,7 @@ def render(reel):
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts")); from channel import refuse_if_published
         refuse_if_published(os.path.basename(os.path.normpath(reel)), "re-render")
     except ImportError: pass
-    tl = json.load(open(os.path.join(reel, "src", "timeline.json"))); nf = round(tl["total"] * 24)
+    tl = json.load(open(os.path.join(reel, "src", "timeline.json"))); nf = round(tl["total"] * tl.get("fps", 24))
     out = os.path.join(os.path.abspath(reel), "out"); os.makedirs(out, exist_ok=True)
     env = dict(os.environ, REEL=os.path.abspath(reel))
     if not os.path.exists(os.path.join(reel, "audio", "mix.wav")): audio(reel)
@@ -265,7 +265,7 @@ def thumb(reel, times=None):
         fs = sorted(f for f in os.listdir(os.path.join(reel, "frames")) if f.startswith("clean_"))
         sh = Image.new("RGB", (270 * len(fs), 510), "white"); d = ImageDraw.Draw(sh)
         for i, f in enumerate(fs):
-            sh.paste(Image.open(os.path.join(reel, "frames", f)).convert("RGB").resize((270, 480)), (i * 270, 0)); d.text((i * 270 + 8, 488), f"{int(f[6:10]) / 24:.1f}s", fill="black")
+            sh.paste(Image.open(os.path.join(reel, "frames", f)).convert("RGB").resize((270, 480)), (i * 270, 0)); d.text((i * 270 + 8, 488), f"{int(f[6:10]) / (json.load(open(os.path.join(reel, 'src', 'timeline.json'))).get('fps', 24)):.1f}s", fill="black")
         p = os.path.join(reel, "frames", "thumb_candidates.jpg"); sh.save(p, quality=90); print("candidates", p); return
     th = json.load(open(os.path.join(reel, "src", "script.json"), encoding="utf-8")).get("thumbnail") or {}
     if not th.get("frame"): sys.exit('set script.json thumbnail.frame first (pick one with: make_reel.py thumb <reel> 3s,20s,40s,...)')
@@ -293,13 +293,13 @@ def master(reel, short=False):
     out/<ID>_final.mp4 stays the small preview / WhatsApp copy."""
     out = os.path.join(os.path.abspath(reel), "out"); rid = json.load(open(os.path.join(reel, "src", "script.json")))["reel"]
     tlname = "timeline_short.json" if short else "timeline.json"; sfx = "_short" if short else ""
-    tl = json.load(open(os.path.join(reel, "src", tlname))); nf = round(tl["total"] * 24)
+    tl = json.load(open(os.path.join(reel, "src", tlname))); nf = round(tl["total"] * tl.get("fps", 24))
     ig0, yt0, stamp0 = f"{out}/{rid}_INSTAGRAM_{'SHORT' if short else 'MASTER'}.mp4", f"{out}/{rid}_YOUTUBE_{'SHORT' if short else 'MASTER'}.mp4", _stamp(reel)
     if _done(ig0, stamp0) and _done(yt0, stamp0): print("MASTER", ig0, "(already done)"); print("MASTER", yt0, "(already done)"); return
     tmp = os.path.join(out, "lossless" + sfx); os.makedirs(tmp, exist_ok=True)
     env = lambda plat: dict(os.environ, REEL=os.path.abspath(reel), LOSSLESS="1", PLATFORM=plat, **({"TIMELINE": tlname} if short else {}))
     # every chunk once (Instagram's FOLLOW end card); the chunks holding the end card again for YouTube (SUBSCRIBE)
-    cta = next((s_ for s_ in tl["shots"] if s_.get("cta")), tl["shots"][-1]); cta_f = int(cta["start"] * 24)
+    cta = next((s_ for s_ in tl["shots"] if s_.get("cta")), tl["shots"][-1]); cta_f = int(cta["start"] * tl.get("fps", 24))
     ch = _chunks(nf); stamp = _stamp(reel)
     if json.load(open(os.path.join(reel, "src", "script.json"))).get("frame") == "wide":   # full-length 16:9: every chunk once (SUBSCRIBE), 3840x2160 YouTube master, then a 1080p FOLLOW copy for Instagram + Facebook
         names = [f"{tmp}/w{i:02d}.mkv" for i in range(len(ch))]; yt = f"{out}/{rid}_YOUTUBE_MASTER.mp4"
@@ -347,7 +347,7 @@ def master(reel, short=False):
     lim = ["-af", "alimiter=limit=0.80:attack=3:release=60:level=disabled", "-ar", "48000", "-ac", "2", "-c:a", "aac"]
     ig = f"{out}/{rid}_INSTAGRAM_{'SHORT' if short else 'MASTER'}.mp4"
     if not _done(ig, stamp): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *src, "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "veryslow", "-crf", "12", "-tune", "grain",
-                    "-profile:v", "high", "-level:v", "4.2", "-g", "24", "-keyint_min", "24", "-bf", "2", *lim, "-b:a", "320k", *tags, ig], check=True)
+                    "-profile:v", "high", "-level:v", "4.2", "-g", str(tl.get("fps", 24)), "-keyint_min", str(tl.get("fps", 24)), "-bf", "2", *lim, "-b:a", "320k", *tags, ig], check=True)
     _mark(ig, stamp)
     yt = f"{out}/{rid}_YOUTUBE_{'SHORT' if short else 'MASTER'}.mp4"
     if not _done(yt, stamp): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *src_yt, "-vf", "scale=2160:3840:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-tune", "grain",

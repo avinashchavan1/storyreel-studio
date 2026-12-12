@@ -9,11 +9,12 @@ const resolve = u => { const [, dir, ...rest] = u.split('/'); const name = rest.
   for (const r of roots) { const f = path.join(r, name); if (f.startsWith(r) && fs.existsSync(f)) return f; } return null; };
 fs.mkdirSync(path.join(REEL, 'frames'), { recursive: true });
 const SCRIPT_ = (() => { try { return JSON.parse(fs.readFileSync(path.join(REEL, 'src', 'script.json'), 'utf8')); } catch (e) { return {}; } })();
-const FRAME = process.env.FRAME || SCRIPT_.frame || 'tall';   // tall | wide | tall_from_wide (see core.js)
+const FRAME = process.env.FRAME || SCRIPT_.frame || 'tall';
+const RFPS = (() => { try { return JSON.parse(fs.readFileSync(path.join(REEL, 'src', process.env.TIMELINE || 'timeline.json'), 'utf8')).fps || SCRIPT_.fps || 24; } catch (e) { return SCRIPT_.fps || 24; } })();   // 24 for old reels, 30 for new ones (script.json "fps")   // tall | wide | tall_from_wide (see core.js)
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.ttf': 'font/ttf', '.png': 'image/png' };
 (async () => {
   const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.split('?')[0]);
-    if (u === '/x/series.js') { s.writeHead(200, { 'Content-Type': 'text/javascript' }); s.end('const SERIES = ' + fs.readFileSync(path.join(SERIES, 'series.json'), 'utf8') + ';\nconst PLATFORM = ' + JSON.stringify(process.env.PLATFORM || 'instagram') + ';\nconst FRAME = ' + JSON.stringify(FRAME) + ';\nconst LOOK = ' + JSON.stringify(process.env.LOOK || '') + ';'); return; }
+    if (u === '/x/series.js') { s.writeHead(200, { 'Content-Type': 'text/javascript' }); s.end('const SERIES = ' + fs.readFileSync(path.join(SERIES, 'series.json'), 'utf8') + ';\nconst PLATFORM = ' + JSON.stringify(process.env.PLATFORM || 'instagram') + ';\nconst FRAME = ' + JSON.stringify(FRAME) + ';\nconst LOOK = ' + JSON.stringify(process.env.LOOK || '') + ';\nconst REEL_FPS = ' + RFPS + ';'); return; }
     if (u === '/x/timeline.json' && process.env.TIMELINE) { s.writeHead(200, { 'Content-Type': 'application/json' }); s.end(fs.readFileSync(path.join(REEL, 'src', process.env.TIMELINE))); return; }   // short cut
     const f = resolve(u); if (!f) { s.writeHead(404); s.end(); return; } fs.readFile(f, (e, d) => { if (e) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); s.end(d); }); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port;
@@ -31,7 +32,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applica
   } else if (mode === 'overlay') {   // UI layer only (hook card, captions, verse band, logo, CTA) on a transparent canvas -> PNG-in-MOV with alpha
     const a = +process.argv[3], b = +process.argv[4], out = process.argv[5];
     await pg.evaluate(() => { window.OVERLAY = true; });
-    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', '24', '-c:v', 'png', '-i', '-', '-c:v', 'png', '-pix_fmt', 'rgba', '-r', '24', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(RFPS), '-c:v', 'png', '-i', '-', '-c:v', 'png', '-pix_fmt', 'rgba', '-r', String(RFPS), out], { stdio: ['pipe', 'inherit', 'inherit'] });
     for (let n = a; n < b; n++) { const buf = Buffer.from((await pg.evaluate(n => renderFrame(n), n)).split(',')[1], 'base64'); if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); if ((n - a) % 96 === 0) console.log(out, n, '/', b); }
     ff.stdin.end(); await new Promise(r => ff.on('close', r));
   } else if (mode === 'stills') {
@@ -40,7 +41,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applica
     const a = +process.argv[3], b = +process.argv[4], out = process.argv[5];
     const enc = LOSSLESS ? ['-c:v', 'png', '-i', '-', '-c:v', 'libx264rgb', '-preset', 'ultrafast', '-qp', '0', '-pix_fmt', 'rgb24']
                          : ['-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-pix_fmt', 'yuv420p'];
-    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', '24', ...enc, '-r', '24', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(RFPS), ...enc, '-r', String(RFPS), out], { stdio: ['pipe', 'inherit', 'inherit'] });
     for (let n = a; n < b; n++) { const buf = await grab(n, 0.95); if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); if ((n - a) % 48 === 0) console.log(out, n, '/', b); }
     ff.stdin.end(); await new Promise(r => ff.on('close', r));
     const evs = await pg.evaluate(() => (typeof EV !== 'undefined' ? EV : []));   // LOOK sound + QA events (scripts/foley.py, scripts/reel_qa.py)
