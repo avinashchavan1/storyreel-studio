@@ -55,7 +55,7 @@ const LOOKS = {
 // cross-fades (no warm glow wash into reveals, no blotchy paint bleed on a change of place). Battle embers and smoke stay part of the scene.
 LOOKS.clean = Object.assign({}, LOOKS.smooth, { label: 'Clean, smooth', clean: true, boil: 0, flicker: false, motes: null,
   light: { col: '#ffd59a', a: 0.05, from: -1, still: true }, vig: 0.6, float: 0, calmCam: true, sharpen: 1, calmZ0: 1.06, calmZ: 0.10, calmFrame: 0.37,
-  hifi: { fgSoft: 0.5, shadow: '#2a1c48', shadowA: 0.38, light: '#fff1d8', lightA: 0.18, limbA: 0.34, setSat: 0.86 }, fig: { outline: 1.3, outlineCol: '#3a2418' }, vfx: Object.assign({}, LOOKS.smooth.vfx, { paint: 0 }) });
+  hifi: { mouthK: 1.18, fgSoft: 0.5, shadow: '#2a1c48', shadowA: 0.38, light: '#fff1d8', lightA: 0.18, limbA: 0.34, setSat: 0.86 }, fig: { outline: 1.3, outlineCol: '#3a2418' }, vfx: Object.assign({}, LOOKS.smooth.vfx, { paint: 0 }) });
 LOOKS.clean_steps = Object.assign({}, LOOKS.clean, { calmCam: false, float: LOOKS.smooth.float });
 const LK = LOOKS[LOOK_NAME] || null;
 let NOW_T = 0;   // current time (s), set by main.js before painting a shot (figures use it for idle life)
@@ -131,6 +131,7 @@ function lifePose(ch, p, pl) {
     if (LK.lipsync && tk > 0.02 && NOW_SH && typeof mouthEnv === 'function') {   // lip-sync: the mouth follows the voice's loudness
       const e = mouthEnv(NOW_SH, NOW_U), held = (p.mouth || 0) > 0.35 ? p.mouth * 0.7 : 0;   // a held open mouth (a roar) stays open
       q.mouth = lerp(p.mouth || 0, Math.max(held, 0.03 + 0.85 * e), tk);
+      if (typeof mouthVis === 'function') { const v = mouthVis(NOW_SH, NOW_U); q.rnd = lerp(p.rnd || 0, v[0], tk); q.wid = lerp(p.wid || 0, v[1], tk); }   // round 'o/oo', wide 'ee'
     }
     if (pl && tk > 0.3) _speakers.set(s, { x: pl.x, t: NOW_T, shot: NOW_SHOT });
     if (tk > 0.01) { q.head += LK.talk * tk * (0.045 * nod + 0.02 * b); q.brow = (q.brow || 0) + LK.talk * tk * 0.18 * b; q.lean += LK.talk * tk * 0.012 * nod;

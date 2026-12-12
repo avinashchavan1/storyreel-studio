@@ -109,6 +109,15 @@ paint-bleed transitions, zoom steps in and out, handheld sway. Nothing on screen
   Ask the owner before choosing a MAJOR character's look, as always.
 - Acting: pose to pose with `act()`, eased. Gestures: stand, bow, namaste, bless, point, kneel, weep, embrace, strike, turn,
   explain, present, think, raise, heart, shield, wonder. Change pose on a beat of the narration, not mid-word; blink every 3-5 s.
+- Faces (pose `expr`): joy, anger, sorrow, surprise, devotion, fear, resolve (`exprK` 0..1 for a softer one). They add the signs that read on a
+  phone: smiling lower lids + a smile line, frown creases, worry lines. The narrator's tags already move faces a little; use `expr` on the
+  beat that carries the feeling (the reveal, the grief, the anger). Women's smiles stop before the painted lips turn into a sharp V.
+- Lip-sync: the mouth opens with the voice's loudness AND takes the vowel's shape (round "o/oo", wide "ee/i"), measured from the recorded
+  voice (`engine/py/lipshape.py`, run automatically before a render). Mouths are drawn 18% larger than the old rig.
+- Cloth and jewellery: dhotis show thigh folds, a bunch at the knee and tension folds at the knot; saris show lit pleat ridges and a hem
+  ripple; pallu and robes get a lit ridge beside each fold. Gold catches one still highlight (crown, earrings, armbands, tikka); nothing
+  twinkles or pulses. Hair has a soft sheen and fine strands; long hair ends in loose locks that move slowly in the breeze.
+- Three-quarter face (TRIAL, off until the owner approves): `ch.f34`, `pose.f34` or `hifi.f34` draws a rounder face with the nose inside it.
 
 **Sets**
 - Built in layers (sky, far, mid, foreground). Far layers fade into aerial haze (the library colour, the reel palette's, or the
@@ -121,7 +130,9 @@ paint-bleed transitions, zoom steps in and out, handheld sway. Nothing on screen
 - One slow push per shot (1.06 → 1.16), aimed at the main face and easing it toward the upper third. The camera keeps the same
   person for the whole shot. Shot 1 opens a little closer (the hook). No other camera moves, except a short shake on an impact.
 - Faces stay out of the caption band (about 74-82% of the height) and the bottom ~22% (platform buttons). Place figures so the
-  face sits between 25% and 55% of the height. Big faces beat wide shots: a face should fill at least 1/12 of the frame width.
+  face sits between 25% and 55% of the height. Big faces beat wide shots.
+- **Figure size (new reels):** the camera can only push so far, so place figures large: the main face at least 1/10 of the frame width
+  (figure scale `s` about 900+ in a 1080-wide frame for a one-person shot, 700+ for two people). Wide shots only to set a place, max one in three shots.
 
 **Picture**
 - New reels render at 30 fps (script.json `"fps": 30`); old reels stay at 24.
