@@ -221,12 +221,16 @@ def _run_chunks(jobs, stamp, workers=3):
             if pr.returncode: [q.kill() for q, _ in running]; sys.exit(f"render chunk failed, see {f}.log")
             _mark(f, stamp)
 
+def _lips(reel):   # lip shapes (round / wide vowels) from the voice, once, before a render (engine/py/lipshape.py)
+    try: import lipshape; n = lipshape.run(os.path.abspath(reel)); n and print(f"lip shapes: {n} shot(s)")
+    except Exception as e: print("lip shapes skipped:", e)
+
 def render(reel):
     try:   # published reels are frozen (owner, 10 Dec 2026)
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts")); from channel import refuse_if_published
         refuse_if_published(os.path.basename(os.path.normpath(reel)), "re-render")
     except ImportError: pass
-    tl = json.load(open(os.path.join(reel, "src", "timeline.json"))); nf = round(tl["total"] * tl.get("fps", 24))
+    _lips(reel); tl = json.load(open(os.path.join(reel, "src", "timeline.json"))); nf = round(tl["total"] * tl.get("fps", 24))
     out = os.path.join(os.path.abspath(reel), "out"); os.makedirs(out, exist_ok=True)
     env = dict(os.environ, REEL=os.path.abspath(reel))
     if not os.path.exists(os.path.join(reel, "audio", "mix.wav")): audio(reel)
@@ -293,7 +297,7 @@ def master(reel, short=False):
     out/<ID>_final.mp4 stays the small preview / WhatsApp copy."""
     out = os.path.join(os.path.abspath(reel), "out"); rid = json.load(open(os.path.join(reel, "src", "script.json")))["reel"]
     tlname = "timeline_short.json" if short else "timeline.json"; sfx = "_short" if short else ""
-    tl = json.load(open(os.path.join(reel, "src", tlname))); nf = round(tl["total"] * tl.get("fps", 24))
+    _lips(reel); tl = json.load(open(os.path.join(reel, "src", tlname))); nf = round(tl["total"] * tl.get("fps", 24))
     ig0, yt0, stamp0 = f"{out}/{rid}_INSTAGRAM_{'SHORT' if short else 'MASTER'}.mp4", f"{out}/{rid}_YOUTUBE_{'SHORT' if short else 'MASTER'}.mp4", _stamp(reel)
     if _done(ig0, stamp0) and _done(yt0, stamp0): print("MASTER", ig0, "(already done)"); print("MASTER", yt0, "(already done)"); return
     tmp = os.path.join(out, "lossless" + sfx); os.makedirs(tmp, exist_ok=True)

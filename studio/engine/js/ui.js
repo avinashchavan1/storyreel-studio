@@ -77,4 +77,7 @@ function sentenceStarts(sh, n) {
   const out = [lead].concat(picks); while (out.length < n) out.push(lead + sh.speech * out.length / n); return out;
 }
 function mouthEnv(sh, u) { const lead = sh.vStart - sh.start, i = (u - lead) * FPS, e = sh.env || []; if (i < 0 || i >= e.length - 1) return 0; const a = Math.floor(i), v = lerp(e[a], e[a + 1] || 0, i - a); return clamp(v * 1.15 - 0.05); }
+function mouthVis(sh, u) {   // [round, wide] of the vowel being spoken (engine/py/lipshape.py), 0 when the shot has no tracks
+  const lead = sh.vStart - sh.start, i = (u - lead) * FPS, r = sh.vr, w = sh.vw; if (!r || !w || i < 0 || i >= r.length - 1) return [0, 0];
+  const a = Math.floor(i), f = i - a; return [lerp(r[a], r[a + 1] || 0, f), lerp(w[a], w[a + 1] || 0, f)]; }
 const blink = (t, seed) => { const c = (t + seed * 1.37) % 3.3; return c < 0.14 ? 0.12 : 1; };

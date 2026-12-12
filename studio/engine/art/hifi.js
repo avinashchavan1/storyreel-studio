@@ -7,13 +7,18 @@
 //  3/4 the set is graded softer and warmer than the characters (figures keep their own colour, so they stand out), a palette per reel
 // The rest (calm camera framing, captions, fps, supersampling) lives in looks.js / main.js / ui.js / render.js, gated the same way.
 const HIFI = () => typeof LK !== 'undefined' && LK && LK.hifi;
-let HF_CH = null;   // the character whose head is being drawn (eyes need its skin tone)
+let HF_CH = null, HF_F34 = false;
+// three-quarter face (trial, Dec 12 2026; owner sees stills first): a rounder outline, the nose drawn inside the face, a wider far eye.
+// On for a character with ch.f34, a pose with p.f34, or a look with hifi.f34.
+const FACE_PROFILE = FACE.map(q => q.slice()), FACE_34 = [[-0.02, -0.5], [0.25, -0.45], [0.4, -0.3], [0.455, -0.1], [0.465, 0.07], [0.43, 0.24], [0.35, 0.4], [0.2, 0.5], [0.0, 0.45], [-0.2, 0.3], [-0.36, 0.1], [-0.42, -0.15], [-0.3, -0.4]];
+function hfSetFace(f34) { FACE.length = 0; (f34 ? FACE_34 : FACE_PROFILE).forEach(q => FACE.push(q.slice())); HF_F34 = f34; }   // the character whose head is being drawn (eyes need its skin tone)
 
 // ---------- 1 eyes ----------
 const _drawEye0 = drawEye;
 drawEye = function (x, e, w, h, p, iris, fem, lash) {
   if (!HIFI() || iris.glow) return _drawEye0(x, e, w, h, p, iris, fem, lash);
   w *= 1.14; h *= 1.16;                                  // a little bigger: eyes carry the face on a phone
+  if (HF_F34 && e[0] > 0.25) { w *= 1.22; h *= 1.06; e = [e[0] + 0.005, e[1]]; }   // three-quarter face: the far eye is seen almost as wide as the near one
   const open = clamp(p.eye, 0, 1.3), skin = HF_CH ? HF_CH.skin : '#d8a880', skinSh = HF_CH ? HF_CH.skinSh : '#b07850';
   if (open < 0.18) {                                     // closed: a soft curved lid with lashes
     line(x, [[e[0] - w, e[1]], [e[0], e[1] + h * 0.55], [e[0] + w, e[1] - 0.005]], fem ? 0.03 : 0.024, lash);
@@ -47,20 +52,107 @@ drawEye = function (x, e, w, h, p, iris, fem, lash) {
 
 // ---------- 1 face extras: blush, nose shadow, lips (drawn in head space, after the head) ----------
 const _drawHead0 = drawHead;
+// ready faces a shot can name: pose { expr: 'joy' } (or expr + exprK 0..1 for a softer one); added on top of the pose and the line's mood
+const HF_EXPR = {
+  joy:      { smile: 0.85, browUp: 0.35, eye: -0.2 },
+  anger:    { brow: -0.95, smile: -0.45, eye: -0.12, mouth: 0.08, wid: 0.4 },
+  sorrow:   { brow: 0.9, smile: -0.5, eye: -0.36, gaze: [0, 0.45] },
+  surprise: { browUp: 1, eye: 0.28, mouth: 0.5, smile: -0.05, rnd: 0.75 },
+  devotion: { smile: 0.35, eye: -0.55, browUp: 0.1 },
+  fear:     { brow: 0.75, browUp: 0.7, eye: 0.26, mouth: 0.25, smile: -0.3, wid: 0.5 },
+  resolve:  { brow: -0.45, smile: -0.1, eye: -0.08 },
+};
+function hfExpr(p, ch) {
+  const E = p.expr && HF_EXPR[p.expr]; if (!E) return (ch && ch.kind === 'woman' && p.smile > 0.62) ? Object.assign({}, p, { smile: 0.62 }) : p; const k = p.exprK === undefined ? 1 : p.exprK, q = Object.assign({}, p);
+  for (const key in E) { if (key === 'gaze') q.gaze = [(p.gaze || [0, 0])[0] + E.gaze[0] * k, (p.gaze || [0, 0])[1] + E.gaze[1] * k]; else q[key] = (p[key] || 0) + E[key] * k; }
+  if (E.eye) q.eye = (p.eye === undefined ? 1 : p.eye) + E.eye * k;
+  if (ch && ch.kind === 'woman') q.smile = Math.min(q.smile, 0.62);   // painted lips turn into a sharp V past this
+  return q;
+}
+// the small signs that make a mood read on a phone: cheeks lift the lower lids in a smile, a frown crease, worry lines
+function hfMoodMarks(x, ch, p) {
+  const sk = ch.skinSh, sm_ = clamp(((p.smile || 0) - 0.4) / 0.4), fr = clamp((-(p.brow || 0) - 0.3) / 0.5), wo = clamp(((p.brow || 0) - 0.4) / 0.4);
+  if (sm_ > 0.02 && (p.eye === undefined || p.eye > 0.2)) for (const [ex, ey, ew] of [[0.125, -0.055, 0.12], [0.35, -0.062, 0.071]]) {   // smiling eyes
+    x.fillStyle = ch.skin; x.globalAlpha = sm_; x.beginPath(); x.moveTo(ex - ew * 1.05, ey + 0.05); x.quadraticCurveTo(ex, ey - 0.005, ex + ew * 1.05, ey + 0.04);
+    x.lineTo(ex + ew * 1.05, ey + 0.08); x.lineTo(ex - ew * 1.05, ey + 0.08); x.closePath(); x.fill(); x.globalAlpha = 1;
+    x.strokeStyle = rgba(sk, 0.55 * sm_); x.lineWidth = 0.009; x.beginPath(); x.moveTo(ex - ew * 0.8, ey + 0.05); x.quadraticCurveTo(ex, ey + 0.012, ex + ew * 0.85, ey + 0.042); x.stroke(); }
+  if (sm_ > 0.02) { x.strokeStyle = rgba(sk, 0.65 * sm_); x.lineWidth = 0.01; x.lineCap = 'round';   // smile line at the near corner of the mouth
+    x.beginPath(); x.moveTo(0.19, 0.2); x.quadraticCurveTo(0.17, 0.27, 0.2, 0.32); x.stroke(); }
+  if (fr > 0.02) { x.strokeStyle = rgba(sk, 0.6 * fr); x.lineWidth = 0.011; x.lineCap = 'round';   // frown: two short creases between the brows
+    x.beginPath(); x.moveTo(0.248, -0.215); x.lineTo(0.258, -0.15); x.moveTo(0.275, -0.21); x.lineTo(0.28, -0.155); x.stroke(); }
+  if (wo > 0.02) { x.strokeStyle = rgba(sk, 0.45 * wo); x.lineWidth = 0.008;   // worry: soft lines on the forehead
+    for (const y of [-0.34, -0.3]) { x.beginPath(); x.moveTo(0.1, y + 0.01); x.quadraticCurveTo(0.2, y - 0.02, 0.32, y + 0.01); x.stroke(); } }
+}
 drawHead = function (x, ch, p) {
   HF_CH = ch;
   if (!HIFI()) return _drawHead0(x, ch, p);
   const dem = ch.kind === 'demon', fem = ch.kind === 'woman';
+  p = hfExpr(p, ch);
+  const f34 = !!(ch.f34 || p.f34 || LK.hifi.f34) && !dem && !ch.vanara && !ch.bear; if (f34) hfSetFace(true);
   _drawHead0(x, ch, p);
+  if (f34) hfNose34(x, ch);
   if (dem || ch.vanara) { HF_CH = null; return; }
   x.save(); x.beginPath(); curve(x, FACE, true); x.clip();
+  hfMoodMarks(x, ch, p);
+  x.restore(); hfHeadShine(x, ch, p); x.save(); x.beginPath(); curve(x, FACE, true); x.clip();
   const blush = mix(ch.skin, fem ? '#e2505e' : '#c8505a', ch.skin && rgb(ch.skin)[2] > rgb(ch.skin)[0] ? 0.32 : 0.45);   // blue skin: a softer rose
   glow(x, 0.24, 0.13, 0.13, blush, fem ? 0.42 : 0.28);                              // cheek
   glow(x, 0.395, 0.215, 0.045, ch.skinSh, 0.55);                                     // under the nose
   glow(x, 0.05, -0.31, 0.2, '#ffffff', 0.08);                                        // a soft highlight on the forehead
   glow(x, 0.3, 0.36, 0.06, ch.skinSh, 0.35);                                         // under the lower lip
   x.restore();
+  if (f34) hfSetFace(false);
   HF_CH = null;
+};
+function hfNose34(x, ch) {   // the nose inside the face: a soft shadow down the near side of the bridge, a rounded tip, one nostril
+  glow(x, 0.33, 0.06, 0.07, ch.skinSh, 0.45);
+  line(x, [[0.3, -0.02], [0.33, 0.08], [0.35, 0.15]], 0.013, ch.skinSh, 0.7);
+  line(x, [[0.33, 0.17], [0.37, 0.195], [0.42, 0.18]], 0.014, ch.skinSh, 0.75);
+  dab(x, 0.39, 0.15, 0.03, 0.022, 0, mix(ch.skin, '#ffffff', 0.25), 0.5);
+}
+
+// ---------- cloth folds, jewellery shine, hair (hi-fi pass 2, Dec 12 2026) ----------
+// static highlights only: nothing pulses or twinkles (the owner disliked "breathing" shots)
+function hfGlint(x, px, py, r) { if (!HIFI()) return; glow(x, px, py, r * 2.2, '#fff6d8', 0.3); dab(x, px, py, r, r * 0.6, -0.5, '#ffffff', 0.72); }
+function hfLegFolds(x, h, L, c, sh) {   // dhoti over the thigh: two diagonal folds, a soft bunch at the knee, a lit stripe
+  if (!HIFI()) return; const d = [L.kn[0] - h[0], L.kn[1] - h[1]], dl = Math.hypot(d[0], d[1]) || 1, n = [-d[1] / dl, d[0] / dl];
+  const P_ = (t, o) => [h[0] + d[0] * t + n[0] * o, h[1] + d[1] * t + n[1] * o];
+  line(x, [P_(0.15, 0.03), P_(0.45, 0.012), P_(0.78, -0.012)], 0.006, sh, 0.5);
+  line(x, [P_(0.38, -0.034), P_(0.65, -0.01), P_(0.95, 0.018)], 0.005, sh, 0.42);
+  line(x, [P_(0.98, -0.036), P_(1.04, 0), P_(0.98, 0.034)], 0.006, sh, 0.45);
+  line(x, [P_(0.2, -0.012), P_(0.5, -0.02), P_(0.82, -0.026)], 0.009, mix(c, '#ffffff', 0.35), 0.32);
+}
+function hfWrapFolds(x, hip, tp, p, cloth, sh) {   // hip wrap: tension folds fanning from the knot at the front
+  if (!HIFI()) return;
+  line(x, tp([[0.06, -0.022], [0.0, 0.028], [-0.075, 0.04]]), 0.005, sh, 0.45);
+  line(x, tp([[0.068, 0.002], [0.0, 0.062], [-0.072, 0.072]]), 0.005, sh, 0.4);
+  line(x, tp([[0.05, -0.036], [-0.01, 0.004], [-0.075, 0.006]]), 0.007, mix(cloth, '#ffffff', 0.35), 0.3);
+}
+function hfSkirtFolds(x, hipY, hem, sw, cloth, sh) {   // sari: lit ridges between the pleats, a soft ripple above the hem
+  if (!HIFI()) return;
+  for (let i = 0; i < 4; i++) stroke(x, 0.047 + i * 0.004, hipY + 0.03, 0.035 + i * 0.03 + sw, hem - 0.035, 0.006, mix(cloth, '#ffffff', 0.32), 0.38, 0.04);
+  const wv = []; for (let i = 0; i <= 8; i++) { const t = i / 8; wv.push([lerp(-0.12, 0.13, t) + sw, hem - 0.07 + 0.008 * Math.sin(t * 9)]); } line(x, wv, 0.005, sh, 0.35);
+}
+function hfDrapeLights(x, tp, cloth) {   // pallu / robe: a lit ridge beside each fold
+  if (!HIFI()) return; for (let i = 0; i < 3; i++) line(x, tp([[-0.015 + i * 0.03, -0.01], [0.034 + i * 0.022, -0.14], [0.062 + i * 0.012, -0.29]]), 0.006, mix(cloth, '#ffffff', 0.3), 0.32);
+}
+function hfHeadShine(x, ch, p) {   // in head space, after the head: hair sheen + fine strands, a glint on crown, earrings, tikka
+  const k = ch.kind, fem = k === 'woman'; if (ch.vanara || k === 'demon') return;
+  if ((k === 'man' || fem) && !ch.elder) {
+    const sheen = mix(ch.hair, '#a8b0d8', 0.4);
+    line(x, [[-0.36, -0.36], [-0.16, -0.5], [0.08, -0.5]], 0.045, sheen, 0.28);
+    for (let i = 0; i < 4; i++) line(x, [[-0.42 + i * 0.05, -0.3 + i * 0.03], [-0.26 + i * 0.07, -0.48 + i * 0.01], [0.0 + i * 0.06, -0.5 + i * 0.02]], 0.007, mix(ch.hair, '#ffffff', 0.18), 0.35);
+  }
+  if (ch.plain || ch.elder) return;
+  if (k === 'man') { hfGlint(x, -0.13, 0.15, 0.014); if (ch.god) { hfGlint(x, -0.16, -0.84, 0.03); hfGlint(x, -0.2, -0.57, 0.014); } }
+  if (fem) { hfGlint(x, -0.13, 0.22, 0.016); hfGlint(x, 0.23, -0.555, 0.012); hfGlint(x, 0.12, -0.53, 0.012); }
+}
+const _drawHeadBack0 = drawHeadBack;
+drawHeadBack = function (x, ch, p) {   // loose locks at the ends of long hair, moving a little with the breeze (slow, small)
+  _drawHeadBack0(x, ch, p); if (!HIFI() || ch.vanara || ch.sage || !(ch.kind === 'man' || ch.kind === 'woman')) return;
+  const base = ch.kind === 'man' ? [[-0.5, 0.62], [-0.42, 0.76], [-0.32, 0.82]] : [[-0.55, 0.4], [-0.46, 0.52], [-0.34, 0.56]], t = typeof NOW_T === 'number' ? NOW_T : 0;
+  const w = typeof WIND === 'function' ? WIND(t) : 0.5;
+  base.forEach((b, i) => { const sw = 0.035 * Math.sin(t * 1.3 + i * 1.7 + b[0] * 3) + 0.04 * (w - 0.5); limb(x, b, [b[0] - 0.03 + sw, b[1] + 0.16 + 0.01 * i], 0.06, 0.012, ch.hair); });
 };
 
 // ---------- 1 hands: fingers that sit together, round tips, knuckle and nail hints ----------
