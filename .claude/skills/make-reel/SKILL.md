@@ -21,6 +21,8 @@ S = `series/<series id>` (channel.json → series.id); R = `S/reels/<ID>`. Keep 
 ## 2. Script (step 2)
 - `python3 make_reel.py new <series id> <ID> "<Title>"`, then write `R/src/script.json` (model: `series/example/reels/X01`):
   shot 1 hook question + `card`; shot 2 source + verse; story shots (each with `cite`); 1–2 payoff cards; last shot `"cta": true`.
+  Also set `"fps": 30` and a mood `"palette"` (dawn, day, dusk, night, devotion, court, battle, forest, sorrow, storm) for the clean hi-fi look
+  (PLAYBOOK rule 49; drawing rules in STYLE_GUIDE.md 5a: faces in the upper third, gestures like explain/present/think/raise/heart/shield/wonder).
 - QUOTE CARDS (`"quote"` on the shot): for every source the reel names — the popular version AND the key base-text verse — the narrator reads
   the exact line; the screen shows source + ref, original script (font Mukta), transliteration, English.
 - SHOT 2 = SOURCE THEN VERSE: units = ["<source>, <book>, <chapter>।", "<expressive tags> <verse copied from the source page, … at the caesura>",

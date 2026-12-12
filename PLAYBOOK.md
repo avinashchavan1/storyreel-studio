@@ -168,3 +168,9 @@ Each rule has a mechanism in the engine; keep both.
     default: the smooth look's acting and motion without the paper finish (no boiling rough edges, brush or grain texture, pulsing light,
     dust specks, glow-wash or paint-bleed cuts) and a calm camera (one slow push per shot, no 2.4 s zoom steps, no sway). `LOOK=smooth` /
     `LOOK=clean_steps` (clean finish + the stepped camera) stay available; `scripts/look_lab.py <reel> clean,smooth` renders comparisons.
+49. **Hi-fi characters and sets in the clean look (owner, 12 Dec 2026: "what can make it best of the class and eye pleasing" → "do all 1-7").**
+    `engine/art/hifi.js` (on whenever the look has `hifi`): detailed eyes and hands, soft face shading, a form shadow + lit edge + warm outline on
+    every figure, rounded limbs, aerial haze on every set, a softened near foreground, sets slightly muted so people read first, and a light
+    sharpen of the art (not captions). The calm camera aims at the main face and eases it toward the upper third. New reels: script.json
+    `"fps": 30` and a `"palette"` (dawn, day, dusk, night, devotion, court, battle, forest, sorrow, storm). New `act()` gestures: explain,
+    present, think, raise, heart, shield, wonder. The rules for drawing are in STYLE_GUIDE.md section 5a.

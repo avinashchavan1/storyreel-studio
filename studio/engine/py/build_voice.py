@@ -193,7 +193,7 @@ def voice_track(sid, s, ulist, var=""):
         except Exception as e: log.append(f"s{sid:02d}: word timing skipped ({e})")
     return out, speech
 
-timeline = {"fps": FPS, "shots": []}; t = 0.0; log = []
+timeline = {"fps": FPS, "shots": [], **({"palette": script["palette"]} if script.get("palette") else {})}   # palette: the reel's mood grade (engine/art/hifi.js HF_PALETTES); t = 0.0; log = []
 for s in script["shots"]:
     sid = s["id"]; entry = {"id": sid, "voice": s["voice"], "en": s["en"], "hi": s["hi"], **{k: s[k] for k in ("card", "label", "scene", "cite", "quote", "sloka", "act", "beat", "link", "units", "cta", "reveal", "art_from", "proof") if k in s}}; speech = 0.0
     if s["voice"]:

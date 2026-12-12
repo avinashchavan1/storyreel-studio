@@ -3,7 +3,7 @@
 // 'wide' = full-length 16:9 video: art is painted once on a 1920x1920 world and the frame is a 1920x1080 band of it;
 // 'tall_from_wide' = a reel derived from a wide production: same 1920x1920 world, frame = its centre 1080x1920 column.
 const FRAME_ = (typeof FRAME !== 'undefined' && FRAME) || 'tall', WORLD_SQ = FRAME_ !== 'tall';
-const W = WORLD_SQ ? 1920 : 1080, H = 1920, FPS = 24, TAU = Math.PI * 2, M = 170; // world size; M = layer margin for camera moves
+const W = WORLD_SQ ? 1920 : 1080, H = 1920, FPS = (typeof REEL_FPS !== 'undefined' && REEL_FPS) || 24, TAU = Math.PI * 2, M = 170; // world size; M = layer margin for camera moves
 const FW = FRAME_ === 'wide' ? 1920 : 1080, FH = FRAME_ === 'wide' ? 1080 : 1920;   // output frame
 const CROP = { x: FRAME_ === 'tall_from_wide' ? 420 : 0, y: FRAME_ === 'wide' ? 560 : 0 };   // default window into the world (a shot may move it: post.crop)
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));

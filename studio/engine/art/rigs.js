@@ -39,6 +39,14 @@ const ACT = {
   embrace: { lean: 0.1, aN: [0.24, 0.08], aF: [0.26, 0.06], handN: 'palm', handF: 'palm', smile: 0.5, eye: 0.7 },
   strike: { lean: 0.22, aN: [0.36, -0.2], handN: 'fist', aF: [-0.08, 0.2], brow: 0.8, mouth: 0.4, smile: -0.3, lN: [0.35, 0.1], lF: [-0.3, 0.05] },
   turn: { head: 0.25, gaze: [0.7, 0], lean: -0.03 },
+  // more gestures (Dec 12 2026, hi-fi pass): talking hands for narration beats
+  explain: { aN: [0.24, 0.02], handN: 'palm', head: -0.02, brow: 0.25, smile: 0.25 },                 // one open palm forward: "listen to this"
+  present: { aN: [0.27, 0.05], aF: [0.15, 0.13], handN: 'palm', handF: 'palm', smile: 0.4, eye: 0.9 }, // both palms open: "here it is"
+  think: { aN: [0.13, -0.015], handN: 'fist', head: 0.08, gaze: [0.4, -0.5], brow: 0.45, smile: 0 },  // hand at the chin, eyes up
+  raise: { aN: [0.27, -0.33], handN: 'palm', head: -0.08, brow: 0.35, mouth: 0.3, smile: 0.3 },       // arm raised high: a call, a vow
+  heart: { aN: [0.05, 0.1], handN: 'palm', head: 0.06, smile: 0.4, eye: 0.75 },                       // palm on the chest: sincerity
+  shield: { aN: [0.3, -0.1], handN: 'palm', lean: -0.06, brow: 0.6, smile: -0.1 },                    // palm out: stop / protect
+  wonder: { aN: [0.22, -0.13], aF: [0.13, -0.08], handN: 'palm', handF: 'palm', head: -0.1, mouth: 0.45, brow: 0.5, eye: 1.1 },  // both hands up in awe
 };
 // act([[t0,'stand'],[1.2,'bow'],[2.6,'stand']], u, extra): eased pose-to-pose acting over a shot (u = time in the shot)
 function act(keys, u, extra) {
@@ -218,6 +226,7 @@ function drawFigure(ctx, ch, pose, pl, light = {}) {
   if (typeof lifePose === 'function') pose = lifePose(ch, pose, pl);   // LOOK lab: idle breathing, sway, gaze drift, blinks (looks.js)
   const info = figureBody(x, ch, pose);
   x.setTransform(1, 0, 0, 1, 0, 0);
+  if (typeof hfShade === 'function') hfShade(A, B, T, pl, light);   // hi-fi look: form shadow + lit-side highlight (engine/art/hifi.js)
   if (LKon && LK.contact) contactFX(ctx, ch, pose, pl, info, S, f);   // LOOK: foot shadows + dust on steps (under the figure)
   if (LKon && VX('longShadow')) figLongShadow(ctx, A, T, pl, S, light, pose);   // v7: long shadow from a low sun
   if (light.tint) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = rgba(light.tint, light.tintA === undefined ? 0.25 : light.tintA); x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
