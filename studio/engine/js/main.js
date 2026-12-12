@@ -37,12 +37,15 @@ function finishArt(ctx, n, i, t, S) {
   if (!lookFinish(ctx, scene, cr, cam, n, post)) {
     // gouache finish: rough painted edges (boiling on threes), brush drag, paper grain, vignette
     if (cam) { ctx.save(); ctx.translate(FW / 2 + (cam.dx || 0), FH / 2 + (cam.dy || 0)); ctx.rotate(cam.rot || 0); ctx.scale(cam.z || 1, cam.z || 1); ctx.translate(-FW / 2, -FH / 2); }
-    ctx.filter = `url(#rough${k})` + (post.sat !== 1 ? ` saturate(${post.sat})` : ''); ctx.drawImage(scene, cr.x, cr.y, FW, FH, -10, -18, FW + 20, FH + 36); ctx.filter = 'none';
+    const clean = LK && LK.clean;   // the clean look: no rough edges, no brush/grain texture (nothing redrawn every few frames)
+    ctx.filter = (clean ? '' : `url(#rough${k})`) + (post.sat !== 1 ? ` saturate(${post.sat})` : '') || 'none'; ctx.drawImage(scene, cr.x, cr.y, FW, FH, -10, -18, FW + 20, FH + 36); ctx.filter = 'none';
     if (cam) ctx.restore();
     if (LK && LK.classic) lookOverlay(ctx, n, t, cam, sh, u);   // a 'classic' look's motion extras (dust motes) under the paper texture
-    ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.36; ctx.drawImage(TEX.brush[k], 0, 0);
-    ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.34; ctx.drawImage(TEX.grain, -(k * 37 % 40), -(k * 53 % 40), FW + 40, FH + 40);
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.drawImage(TEX.vig, 0, 0);
+    if (!clean) {
+      ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.36; ctx.drawImage(TEX.brush[k], 0, 0);
+      ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.34; ctx.drawImage(TEX.grain, -(k * 37 % 40), -(k * 53 % 40), FW + 40, FH + 40);
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = clean ? LK.vig : 1; ctx.drawImage(TEX.vig, 0, 0); ctx.globalAlpha = 1;
   } else lookOverlay(ctx, n, t, cam, sh, u);
   if (LK && LK.vfx && post.shock) vfxShock(ctx, post.shock, cr, cam);   // v7: shockwave ring
   if (LK && LK.mblur && ctx === fctx) speedBlur(ctx, n, i, u, cam);

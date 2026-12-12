@@ -22,7 +22,7 @@
 //             divine aura / blessing sparkles, match cuts in the same place, auto-acting (beats on each sentence), story-timed camera with
 //             auto face close-ups, a moving first second, sound events for foley (scripts/foley.py) and QA telemetry (scripts/reel_qa.py)
 // A shot may pick its transition in script.json → shots[].in ('dissolve' | 'glow' | 'flash' | 'whip' | 'paper' | 'ink' | 'iris' | 'cut').
-const LOOK_NAME = (typeof LOOK !== 'undefined' && LOOK) || 'smooth';   // the default look; LOOK=classic for the old renderer
+const LOOK_NAME = (typeof LOOK !== 'undefined' && LOOK) || 'clean';   // the default look (owner, Dec 12 2026); LOOK=smooth for the painted-paper finish, LOOK=classic for the old renderer
 const LOOKS = {
   smooth:    { label: 'Classic, smoother', classic: true, boil: 8, life: 1.8, camAmp: 1.0, camEase: 1.0, transD: 0.7,
                spring: { w: 15, z: 0.62 }, float: 6, light: { col: '#ffd59a', a: 0.06, from: -1 },
@@ -49,6 +49,13 @@ const LOOKS = {
                lift: { col: '#a8c8ff', a: 0.045 }, light: { col: '#fff0c8', a: 0.14, from: 1 }, bloom: 0.22, petals: { n: 16 }, soft: true,
                fig: { outline: 1.6, outlineCol: '#3a2418' }, cuts: ['glow', 'dissolve', 'dissolve'] },
 };
+// clean (owner, Dec 12 2026: "I don't want that paper burning like effect ... the shots are like burning/breathing ... I was expecting characters
+// and environment to look clean and smooth"): the smooth look's motion and acting, without the paper finish. No rough painted edges redrawn
+// every few frames, no brush or paper-grain texture, a light that holds still instead of pulsing, no dust specks drifting up, and plain
+// cross-fades (no warm glow wash into reveals, no blotchy paint bleed on a change of place). Battle embers and smoke stay part of the scene.
+LOOKS.clean = Object.assign({}, LOOKS.smooth, { label: 'Clean, smooth', clean: true, boil: 0, flicker: false, motes: null,
+  light: { col: '#ffd59a', a: 0.05, from: -1, still: true }, vig: 0.6, float: 0, calmCam: true, vfx: Object.assign({}, LOOKS.smooth.vfx, { paint: 0 }) });
+LOOKS.clean_steps = Object.assign({}, LOOKS.clean, { calmCam: false, float: LOOKS.smooth.float });
 const LK = LOOKS[LOOK_NAME] || null;
 let NOW_T = 0;   // current time (s), set by main.js before painting a shot (figures use it for idle life)
 let NOW_SHOT = -1;   // current shot index, set by main.js (pose springs keep their state per shot, so a cut still cuts)
@@ -247,7 +254,7 @@ function lookOverlay(fctx, n, t, cam, sh, u) {
   if (LK.light) {   // a soft warm light leak from a top corner, breathing slowly
     const from = LK.mood && LIGHT_DIR ? Math.sign(LIGHT_DIR) : LK.light.from;   // v6: the leak comes from the side the figures are rim-lit from
     const fire = LK.flicker && FIRE_SCENES[SCENE_KIND], lx = from < 0 ? -FW * 0.1 : FW * 1.1;
-    const a = fire ? LK.light.a * 1.6 * (0.75 + 0.25 * (0.5 + 0.5 * noise1(t * 7 + 1)) + 0.1 * Math.sin(t * 13)) : LK.light.a * (0.85 + 0.15 * Math.sin(t * 0.7));
+    const a = LK.light.still ? LK.light.a : fire ? LK.light.a * 1.6 * (0.75 + 0.25 * (0.5 + 0.5 * noise1(t * 7 + 1)) + 0.1 * Math.sin(t * 13)) : LK.light.a * (0.85 + 0.15 * Math.sin(t * 0.7));
     const g = fctx.createRadialGradient(lx, -FH * 0.05, 0, lx, -FH * 0.05, FH * 0.75); g.addColorStop(0, rgba(LK.light.col, a)); g.addColorStop(1, rgba(LK.light.col, 0));
     fctx.globalCompositeOperation = 'screen'; fctx.globalAlpha = 1; fctx.fillStyle = g; fctx.fillRect(0, 0, FW, FH);
   }
@@ -318,7 +325,7 @@ const TRANS_D = 0.5;
 function lookCutType(TL, i) {
   const sh = TL.shots[i]; if (sh.in) return sh.in; if (!LK) return null;
   if (LK.smartCuts) {   // the cut fits the beat: warm glow into a reveal, a quick whip into action, a soft dissolve for the rest
-    if (sh.cta) return 'dissolve'; if (sh.reveal) return 'glow';
+    if (sh.cta) return 'dissolve'; if (sh.reveal) return LK.clean ? 'dissolve' : 'glow';
     if (/\b(roar\w*|war|battle|fight\w*|strike|struck|arrows?|attack\w*|kill\w*|slay|slew|charge\w*|chase\w*)\b/i.test(sh.en || '')) return 'whip';
     return 'dissolve';
   }
@@ -530,6 +537,7 @@ function storyCam(sh, u, i, post) {
   const lvl = j => close(j) || step(j);
   let z = k === 0 ? step(0) + 0.015 * (u / 2.4) : lerp(lvl(k - 1), lvl(k), e) + 0.012 * (f / 2.4);
   const side = ((k + i) % 2 ? 1 : -1); let dx = side * 16 * (k === 0 ? 0 : e), dy = -8 * (k === 0 ? 0 : e);
+  if (LK.calmCam) { z = 1 + 0.09 * sm(clamp(u / (sh.dur || 4))); dx = 0; dy = 0; }   // calm camera: one slow push per shot, no zoom steps in and out
   if (LK.hookMotion && i === 0) { const h = easeOut(clamp(u / 1.3)); z = lerp(1.17, z, h); dx = lerp(26, dx, h); dy = lerp(14, dy, h); }
   if (key && z > 1.0) {   // aim the push at the face (the face stays put while the frame closes in on it)
     let F = key.name ? figs.find(q => q.name === key.name) : null; if (!F) F = figs.slice().sort((a, b) => b.r - a.r)[0];
