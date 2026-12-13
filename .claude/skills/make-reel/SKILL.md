@@ -61,6 +61,9 @@ S = `series/<series id>` (channel.json → series.id); R = `S/reels/<ID>`. Keep 
 
 ## 6–7. Render (steps 6–7)
 - `python3 make_reel.py render R > R/out/render_main.log 2>&1 &` + `python3 scripts/status.py watch-render <ID> &`. Send `out/<ID>_final.mp4` as soon as it exists.
+- `python3 ../scripts/reel_qa.py R out/<ID>_INSTAGRAM_SHORT.mp4 out/<ID>_SHORT.events.json`: faces vs text, frozen, edge gaps, dark bands/stripes, loudness.
+  A FAIL stops the upload. Then OPEN `out/<ID>_contact.jpg` (a frame every 1.5 s) and look at every frame: stripes, black bands, stray strokes over
+  figures, cut or broken figures, odd shapes under seated people. QA numbers do not see the picture; uploading on a PASS alone leaked A08's stripe (Dec 13).
 - QA: duration, −14 LUFS (`ffmpeg -af ebur128`), 1080×1920 / 2160×3840, transcribe the last 4.3 s of each master (FOLLOW vs SUBSCRIBE).
 
 ## 8. Cover + upload (step 8)
