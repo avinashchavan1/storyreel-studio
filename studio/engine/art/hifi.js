@@ -249,3 +249,18 @@ function hfSetGrade(fctx) {
   if (pal) { fctx.globalCompositeOperation = 'soft-light'; fctx.fillStyle = rgba(pal[0], pal[1] * 3); fctx.fillRect(0, 0, FW, FH); }
   fctx.restore();
 }
+
+// ---- Night light (owner, Dec 13 2026: "I always want characters to look good and vibrant") ----
+// A cool, dark light tint (moonlight, forest dusk) used to sink figures into the night and mute their colours. In the hi-fi look the tint on
+// figures is reduced (LK.hifi.nightK) and a soft warm light falls on the face and upper body, so the scene stays night but the people stay in
+// colour. Silhouettes on purpose (tintA ≥ 0.6) and warm tints (fire, lamp) are left alone.
+function hfIsNight(col, a) { if (!col || a >= 0.6) return false; const c = rgb(col); return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] < 70 && c[2] >= c[0]; }
+function hfTintA(col, a) { const H = typeof LK !== 'undefined' && LK && LK.hifi; return H && H.nightK && hfIsNight(col, a) ? a * H.nightK : a; }
+function hfFaceLight(x, T, pl, S, f, info, col, a) {
+  const H = typeof LK !== 'undefined' && LK && LK.hifi; if (!H || !H.faceLight || !info || !info.HC || !hfIsNight(col, a)) return;
+  const w = [pl.x + S * f * info.HC[0], pl.y + S * info.HC[1]], sx = T.a * w[0] + T.c * w[1] + T.e, sy = T.b * w[0] + T.d * w[1] + T.f, zs = Math.hypot(T.a, T.b) * S;
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-atop';
+  const g = x.createRadialGradient(sx, sy + zs * 0.08, 0, sx, sy + zs * 0.08, zs * 0.38);
+  g.addColorStop(0, rgba(H.faceLight, H.faceLightA)); g.addColorStop(0.55, rgba(H.faceLight, H.faceLightA * 0.45)); g.addColorStop(1, rgba(H.faceLight, 0));
+  x.fillStyle = g; x.fillRect(0, 0, W, 4000); x.restore();
+}

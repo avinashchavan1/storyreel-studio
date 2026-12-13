@@ -230,7 +230,9 @@ function drawFigure(ctx, ch, pose, pl, light = {}) {
   if (typeof hfShade === 'function') hfShade(A, B, T, pl, light);   // hi-fi look: form shadow + lit-side highlight (engine/art/hifi.js)
   if (LKon && LK.contact) contactFX(ctx, ch, pose, pl, info, S, f);   // LOOK: foot shadows + dust on steps (under the figure)
   if (LKon && VX('longShadow')) figLongShadow(ctx, A, T, pl, S, light, pose);   // v7: long shadow from a low sun
-  if (light.tint) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = rgba(light.tint, light.tintA === undefined ? 0.25 : light.tintA); x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
+  const tA0 = light.tintA === undefined ? 0.25 : light.tintA;
+  if (light.tint) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = rgba(light.tint, typeof hfTintA === 'function' ? hfTintA(light.tint, tA0) : tA0); x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
+  if (light.tint && typeof hfFaceLight === 'function') hfFaceLight(x, T, pl, S, f, info, light.tint, tA0);   // hi-fi: night shots keep the characters' colour (owner Dec 13: vibrant, always)
   if (LKon && VX('figLight') && light.rim) figLightWrap(x, T, pl, S, light);   // v7: key light wraps onto the lit side
   if (light.rim) {
     const b = B.getContext('2d'), zs = Math.hypot(T.a, T.b) * S, d = (light.dir || 1), off = clamp(zs * 0.0055, 2, 7);

@@ -35,12 +35,14 @@ def main(reel, video=None, evf=None):
     # 1 faces vs text
     if os.path.exists(evf):
         qa = [e for e in json.load(open(evf)) if e["type"] == "qa"]; hit = {"caption": [], "band": [], "hook card": []}
+        cuts = [sh["start"] for sh in tl["shots"][1:]]   # owner Dec 13: a cross-fade blends two shots for ~0.7 s; faces from either shot are not "under" a caption
         for e in qa:
+            in_fade = any(0 <= e["t"] - c < 1.0 for c in cuts)
             for x, y, r, name in e["faces"]:
                 if r < 22 or x < -r or x > FW + r or y < -r or y > FH + r: continue
                 top, bot = y - r * 1.05, y + r * 1.0
-                if e["cap"] and bot > CAP[0] and top < CAP[1]: hit["caption"].append((e["t"], name))
-                if e["band"] and bot > BAND[0] and top < BAND[1]: hit["band"].append((e["t"], name))
+                if e["cap"] and not in_fade and bot > CAP[0] and top < CAP[1]: hit["caption"].append((e["t"], name))
+                if e["band"] and not in_fade and bot > BAND[0] and top < BAND[1]: hit["band"].append((e["t"], name))
                 if e["hook"] and bot > HOOK[0] and top < HOOK[1]: hit["hook card"].append((e["t"], name))
         lines.append(f"## Faces vs text ({len(qa)} sampled frames)")
         for k, v in hit.items():
@@ -61,7 +63,8 @@ def main(reel, video=None, evf=None):
     edge = []
     for i, f in enumerate(G):
         inner = f[12:-12, 8:-8].mean()
-        if inner > 25 and min(f[:, :2].mean(), f[:, -2:].mean(), f[:2, :].mean(), f[-2:, :].mean()) < 4: edge.append(i / 24)
+        # a real gap is the empty canvas (pure black, mean ≈ 0); a drawn dark foreground (bushes, shadow at the floor) is 3-5 (M09, Dec 13)
+        if inner > 25 and min(f[:, :2].mean(), f[:, -2:].mean(), f[:2, :].mean(), f[-2:, :].mean()) < 2.0: edge.append(i / 24)
     es = spans(edge, 0.1)
     if es: msg = "edge gaps: " + ", ".join(f"{a:.1f}–{b:.1f}s" for a, b in es); lines.append(f"- **{msg}**"); issues.append(msg)
     else: lines.append("- no edge gaps")
