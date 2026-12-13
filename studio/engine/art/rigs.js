@@ -217,6 +217,12 @@ function drawHand(x, h, el, type, col, colSh) {
 const _fig = { a: null, b: null };
 function figureBuffers() { if (!_fig.a) { _fig.a = mk(W, H); _fig.b = mk(W, H); } return _fig; }
 // pl: {x, y, s, face}; light: {tint, tintA, rim, rimA, dir, shadow}
+// a character drawn by its own function (not drawFigure) tells the camera where its face is: (lx, ly) and radius lr in the drawer's local
+// units, under the current transform. extra: the calm camera keeps it inside the frame but never frames the shot on it.
+function regFig(ctx, lx, ly, lr, name = '') {
+  if (typeof FRAME_FIGS === 'undefined' || typeof LK === 'undefined' || !LK) return; const m = ctx.getTransform();
+  FRAME_FIGS.push({ x: m.a * lx + m.c * ly + m.e, y: m.b * lx + m.d * ly + m.f, r: Math.hypot(m.a, m.b) * lr, a: ctx.globalAlpha === undefined ? 1 : ctx.globalAlpha, name, extra: true });
+}
 function drawFigure(ctx, ch, pose, pl, light = {}) {
   const { a: A, b: B } = figureBuffers(), x = A.getContext('2d'), T = ctx.getTransform(), S = pl.s, f = (pl.face < 0 ? -1 : 1) * Math.max(Math.abs(pl.face === undefined ? 1 : pl.face), 0.1);
   // ground shadow (drawn straight on ctx)
