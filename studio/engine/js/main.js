@@ -31,7 +31,7 @@ function finishArt(ctx, n, i, t, S) {
   if (cam && TL.short && i === TL.shots.length - 1) { const lp = ease(u, sh.dur - 1.0, sh.dur - 0.05), h = story && LK.hookMotion ? storyCam(TL.shots[0], 0, 0, {}) : { z: 1, dx: 0, dy: 0 };   // loop: end on the opening framing
     cam = { z: lerp(cam.z, h.z, lp), dx: lerp(cam.dx || 0, h.dx, lp), dy: lerp(cam.dy || 0, h.dy, lp) }; }
   if (LK && LK.vfx && post.shake > 0.001) cam = shakeCam(cam, post.shake, t);   // v7: camera shake on an impact
-  if (LK && !MATCH_PT && FRAME_FIGS.length) { const F = FRAME_FIGS.slice().sort((a, b) => b.r - a.r)[0]; if (F.fx !== undefined) MATCH_PT = [F.fx, F.fy]; }
+  if (LK && !MATCH_PT && FRAME_FIGS.some(q => !q.extra)) { const F = FRAME_FIGS.filter(q => !q.extra).sort((a, b) => b.r - a.r)[0]; if (F.fx !== undefined) MATCH_PT = [F.fx, F.fy]; }
   if (ctx === fctx) LAST_CAM = { cam, cr };
   if (LK && LK.vfx) FIG_FRAME = { cr, cam };   // v7: frame window for the characters' colour mask   // loop: end on the opening framing   // SHORT40: a visual beat every 2.4 s
   if (!lookFinish(ctx, scene, cr, cam, n, post)) {
