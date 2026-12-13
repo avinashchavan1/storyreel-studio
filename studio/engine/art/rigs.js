@@ -11,7 +11,7 @@ const CH = {
   brother:  { kind: 'man', skin: '#c99d7c', skinSh: '#8c6a78', cloth: '#236a50', clothSh: '#123c3a', sash: '#3a8a68', hair: '#0e0c18', bow: true },
   king:     { kind: 'man', god: true, sage: true, skin: '#d4a882', skinSh: '#987062', cloth: '#efe2c4', clothSh: '#b0a088', sash: '#e6b450', hair: '#ece6dc' },
   queen:    { kind: 'woman', skin: '#ecc8a0', skinSh: '#b08a86', cloth: '#7a1e4a', clothSh: '#4a1030', border: '#e6b450', blouse: '#a8304a', hair: '#0d0a16' },
-  sage:     { kind: 'monk', sage: true, skin: '#a87a5a', skinSh: '#6a4a4a', cloth: '#b88e5c', clothSh: '#76583a', hair: '#ebe5da' },
+  sage:     { kind: 'monk', sage: true, skin: '#a87a5a', skinSh: '#6a4a4a', cloth: '#c2581c', clothSh: '#7a3010', hair: '#ebe5da' },
   ascetic:  { kind: 'monk', sage: true, skin: '#9c6c4c', skinSh: '#5e4040', cloth: '#cc7a2e', clothSh: '#8a4a24', hair: '#bcb4a8' },
   warrior_sage: { kind: 'monk', sage: true, bow: true, skin: '#a8724a', skinSh: '#6a4436', cloth: '#8a4a2a', clothSh: '#5a2e1a', hair: '#1a1418' },
   elder_woman: { kind: 'woman', elder: true, skin: '#a97a5c', skinSh: '#6c4a4c', cloth: '#8d6a44', clothSh: '#56402c', border: '#6a4a2c', blouse: '#6e5034', hair: '#dcd6cc' },
