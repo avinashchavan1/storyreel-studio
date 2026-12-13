@@ -100,8 +100,37 @@ def check(reel):
             probs.append(f"claim without a source link: {c['claim']} (add 'sources': [url, ...])")
     print(f"{s['reel']} — {s['title']}\n  shots {len(s['shots'])} · est. length {est:.0f}s (target 60-90, up to ~120 when the evidence needs it) · ElevenLabs chars/take {narr}")
     for p in probs: print("  ⚠", p)
+    for w in colour_check(reel): print("  🎨", w)   # owner, Dec 13 2026: characters always look good and vibrant (a warning: locked looks need the owner)
     if not probs: print("  ✓ script passes")
     return not probs
+
+def colour_check(reel):
+    """Owner, Dec 13 2026: "I always want characters to look good and vibrant". Flags a character whose skin and clothes are nearly the
+    same colour (they read as one flat statue under warm light) and a heavy LIGHT tint laid over figures (a 'memory' wash). Dark
+    silhouettes on purpose are fine. STYLE_GUIDE 5a."""
+    import glob
+    def rgb(h): h = h.lstrip("#"); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+    def dist(a, b): return sum((x - y) ** 2 for x, y in zip(rgb(a), rgb(b))) ** 0.5
+    def cast(txt):
+        out = {}
+        for m in re.finditer(r"\n\s+(\w+):\s*\{([^{}]*skin:[^{}]*)\}", txt):
+            d = dict(re.findall(r"(\w+):\s*'(#[0-9a-fA-F]{6})'", m.group(2)))
+            if "skin" in d and "cloth" in d: out[m.group(1)] = d
+        return out
+    ser = os.path.dirname(os.path.dirname(os.path.abspath(reel)))
+    pool = {}
+    for f in sorted(glob.glob(os.path.join(HERE, "engine", "art", "*.js"))) + sorted(glob.glob(os.path.join(ser, "art", "*.js"))): pool.update(cast(open(f, encoding="utf-8").read()))
+    shots = os.path.join(reel, "src", "shots.js")
+    if not os.path.exists(shots): return []
+    t = open(shots, encoding="utf-8").read(); pool.update(cast(t)); out = []
+    for k, d in sorted(pool.items()):
+        if not re.search(r"CH\.%s\b|'%s'" % (k, k), t): continue
+        dd = dist(d["skin"], d["cloth"])
+        if dd < 45: out.append(f"{k}: skin {d['skin']} and clothes {d['cloth']} are nearly the same colour (distance {dd:.0f} < 45): give the clothes a clearly different colour")
+    for col, a in re.findall(r"tint:\s*'(#[0-9a-fA-F]{6})',\s*tintA:\s*([0-9.]+)", t):
+        r, g, b = rgb(col)
+        if float(a) >= 0.3 and 0.3 * r + 0.59 * g + 0.11 * b > 60: out.append(f"a light tint {col} at {float(a):.2f} over figures flattens their colours: use a light warm glow (tintA ≤ 0.1) and a rim light instead")
+    return out
 
 def new(series, rid, title):
     sd = os.path.join(HERE, "series", series); rd = os.path.join(sd, "reels", rid)

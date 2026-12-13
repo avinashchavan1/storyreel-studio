@@ -105,6 +105,11 @@ paint-bleed transitions, zoom steps in and out, handheld sway. Nothing on screen
 - Hands have real fingers: palm, fist with knuckles, point, relaxed. Namaste stays the two-palm shape.
 - Every figure gets a form shadow on the side away from the light, a thin lit edge on the light side, rounded (cylinder) arms
   and legs, and a warm dark-brown outline (`#3a2418`, 1.3 px at full size).
+- **Vibrant, always (owner, Dec 13 2026: "I always want characters to look good and vibrant"):** skin, clothes and hair are clearly
+  different colours (never tan skin in a tan robe: under warm light it reads as one flat statue); clothes are rich colours
+  (saffron, bark-brown, madder red, indigo, off-white with a coloured border), not beige-on-beige. Never lay a heavy flat tint over a
+  figure for a mood or a "memory" shot: keep a light warm glow (tintA ≤ 0.1) and a rim light. Dark silhouettes on purpose are fine.
+  Props near faces (baskets, pots) get texture and a lit edge, not a flat fill. `make_reel.py check` prints a 🎨 line for both cases.
 - Locked looks still win: skin, cloth, crown and colours come from `series.json → character_looks` and the series cast.
   Ask the owner before choosing a MAJOR character's look, as always.
 - Acting: pose to pose with `act()`, eased. Gestures: stand, bow, namaste, bless, point, kneel, weep, embrace, strike, turn,

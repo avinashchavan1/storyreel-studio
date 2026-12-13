@@ -629,3 +629,138 @@ function bowChest(c, x, y, w, open = 0) {
   if (open > 0) blob(c, [[x - w, y - w * 0.18], [x + w, y - w * 0.18], [x + w * 0.9, y - w * 0.18 - w * 0.3 * open], [x - w * 0.9, y - w * 0.18 - w * 0.3 * open]], '#8a4a26', 0.9, 0.1);
   for (let i = 0; i < 6; i++) dab(c, x - w * 0.8 + i * w * 0.32, y - w * 0.2, 10, 6, 0, ['#f4a6bc', '#f6d27a', '#ffffff'][i % 3], 0.9);   // garlands on the bow-chest (1.66.2)
 }
+
+// ===== Daylight sets (owner, Dec 13 2026: more room to improve — the library had almost only night/dusk places) =====
+// Clean-look friendly: smooth gradient washes, flat painted shapes, bright but soft colour so the vibrant characters read clearly.
+const DAY_SKY = { morning: [[0, '#4f86c6'], [.45, '#8fbde4'], [.8, '#f2dcb8'], [1, '#f6c890']], noon: [[0, '#3f7cc8'], [.5, '#82b6e6'], [1, '#d8ecf4']] };
+function dayClouds(x, r, n, y0, y1, col = '#ffffff') {
+  for (let i = 0; i < n; i++) { const cx = -M + r() * (W + 2 * M), cy = y0 + r() * (y1 - y0), s = 0.6 + r() * 0.9;
+    for (let k = 0; k < 7; k++) dab(x, cx + (k - 3) * 46 * s + r() * 20, cy - Math.sin(k / 6 * Math.PI) * 34 * s, (50 + r() * 30) * s, (30 + r() * 16) * s, 0, col, 0.55);
+    dab(x, cx, cy + 8 * s, 190 * s, 22 * s, 0, mix(col, '#c8d8ee', 0.5), 0.5); }
+}
+function dayTree(x, r, bx, by, h, spread, o = {}) {      // a sunlit tree: brown trunk, layered greens lit from the sun side
+  const { dark = '#1f5a34', mid = '#3a8a46', lit = '#7cc25a', hi = '#c8e88a', litDir = -1, n = 240, trunk = '#5a3a22', flowers = null } = o;
+  const top = [bx + spread * 0.1, by - h * 0.55];
+  x.fillStyle = trunk; x.beginPath(); x.moveTo(bx - h * 0.04, by); x.quadraticCurveTo(bx - h * 0.02, by - h * 0.3, top[0] - h * 0.02, top[1]); x.lineTo(top[0] + h * 0.02, top[1]); x.quadraticCurveTo(bx + h * 0.03, by - h * 0.3, bx + h * 0.055, by); x.closePath(); x.fill();
+  stroke(x, bx + h * 0.02 * -litDir, by, top[0] + h * 0.01 * -litDir, top[1], h * 0.012, mix(trunk, '#c09060', 0.45), 0.7);
+  for (let i = 0; i < 5; i++) stroke(x, top[0], top[1] + i * h * 0.05, top[0] + (r() - .5) * spread * 1.2, top[1] - h * (0.12 + r() * 0.25), h * 0.014, trunk, 1, (r() - .5) * .4);
+  const cx = bx + spread * 0.1, cy = by - h * 0.78, rx = spread, ry = h * 0.36;
+  const pick = () => { const a = r() * TAU, d = Math.sqrt(r()); return [cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d * (0.8 + 0.3 * Math.cos(a * 3))]; };
+  for (let i = 0; i < n; i++) { const p = pick(); dab(x, p[0], p[1], 34 + r() * 56, 24 + r() * 32, r() * 3, jit(dark, r, 8), 1); }
+  for (let i = 0; i < n * 0.8; i++) { const p = pick(); const f = (p[0] - cx) / rx * litDir - (p[1] - cy) / ry; if (f < -0.3) continue; dab(x, p[0], p[1], 22 + r() * 40, 14 + r() * 24, r() * 3, jit(mid, r, 10), 0.95); }
+  for (let i = 0; i < n * 0.6; i++) { const p = pick(); const f = (p[0] - cx) / rx * litDir - (p[1] - cy) / ry; if (f < 0.25 + r() * 0.4) continue; dab(x, p[0], p[1], 14 + r() * 24, 8 + r() * 12, -0.5 + r(), jit(r() < .25 ? hi : lit, r, 12), 0.9); }
+  if (flowers) for (let i = 0; i < n * 0.25; i++) { const p = pick(); dab(x, p[0], p[1], 6 + r() * 6, 5 + r() * 5, 0, jit(flowers, r, 14), 0.95); }
+}
+function dayGrass(x, r, top, bottom, o = {}) {
+  const { base = [[0, '#7ab05a'], [.4, '#4f8a3e'], [1, '#2a5a2c']], blades = ['#9ccc6a', '#5a9a48', '#3a7038'], n = 600 } = o;
+  wash(x, r, -M, top - 6, W + 2 * M, bottom - top + 6, base, { n: 160, alpha: 0.6, th: [14, 40], len: [160, 420] });
+  for (let i = 0; i < n; i++) { const px = -M + r() * (W + 2 * M), t = Math.pow(r(), 0.7), py = lerp(top + 6, bottom, t), hh = 8 + t * 30 + r() * 10; stroke(x, px, py, px + (r() - .5) * hh * 0.6, py - hh, 2 + t * 3, jit(blades[Math.floor(r() * blades.length)], r, 10), 0.75, (r() - .5) * .3); }
+}
+
+// ---- a river ghat in the morning: stone steps down to a wide river, a small shrine with a saffron flag, far bank trees ----
+const GHAT_TOP = 1400, GHAT_WATER = HORIZON + 250;    // people stand on the top step (GHAT_TOP); the steps run down to the river behind them
+function buildGhat() {
+  const r = rng(7101), sky = newLayer(0.05), far = newLayer(0.25), mid = newLayer(0.6), fg = newLayer(1.25);
+  wash(sky.x, r, -M, -M, W + 2 * M, HORIZON + 120, DAY_SKY.morning, { n: 260, alpha: 0.5, th: [30, 80], len: [240, 700] });
+  glow(sky.x, 820, HORIZON - 120, 520, '#ffe6b0', 0.55); dab(sky.x, 820, HORIZON - 120, 52, 52, 0, '#fff6dc', 0.95);
+  dayClouds(sky.x, r, 6, 160, HORIZON - 320);
+  const f = far.x;
+  for (let i = 0; i < 16; i++) dayTree(f, r, -60 + i * 80 + r() * 40, HORIZON + 20, 120 + r() * 70, 60, { n: 26, dark: '#3e6a5a', mid: '#5a8a6a', lit: '#8ab88a', hi: '#c8e0b0', trunk: '#4a4a48' });
+  wash(f, r, -M, HORIZON + 18, W + 2 * M, 270, [[0, '#f0d8b0'], [.15, '#a8c8dc'], [.6, '#6a9cc4'], [1, '#3e6e9e']], { n: 300, alpha: 0.55, th: [6, 16], len: [160, 520] });
+  for (let i = 0; i < 90; i++) { const t = Math.pow(r(), 1.4), y = lerp(HORIZON + 30, GHAT_WATER, t), xx = -M + r() * (W + 2 * M); stroke(f, xx, y, xx + 40 + t * 160, y, 2 + t * 4, Math.abs(xx - 820) < 160 ? '#fff4d8' : '#d8ecf6', 0.3 + t * 0.2); }
+  const m = mid.x;
+  // stone steps: tread (lit) and riser (shade) bands from the waterline up to the top step, growing toward the viewer
+  const steps = 6; let y = GHAT_WATER - 4;
+  for (let k = 0; k < steps; k++) { const h = (GHAT_TOP - GHAT_WATER) / steps, tread = h * 0.62, col = mix('#c4a684', '#e8d2ae', k / steps);
+    m.fillStyle = mix(col, '#7a5a44', 0.42); m.fillRect(-M, y, W + 2 * M, h - tread + 1);                 // riser
+    m.fillStyle = col; m.fillRect(-M, y + h - tread, W + 2 * M, tread + 1);                               // tread
+    stroke(m, -M, y + h - tread + 2, W + M, y + h - tread + 2, 3, mix(col, '#fff4dc', 0.6), 0.9); y += h; }
+  stroke(m, -M, GHAT_WATER - 2, W + M, GHAT_WATER - 2, 5, '#5a7a8a', 0.6);
+  wash(m, r, -M, GHAT_TOP, W + 2 * M, H + M - GHAT_TOP, [[0, '#ecd6b2'], [.5, '#d8bc94'], [1, '#b0926e']], { n: 120, alpha: 0.5, th: [12, 30], len: [200, 500] });
+  for (let i = 0; i < 40; i++) { const xx = -M + r() * (W + 2 * M), yy = GHAT_TOP + 30 + r() * 600; stroke(m, xx, yy, xx + 60 + r() * 120, yy, 3, '#b8987a', 0.35); }
+  // shrine on the left: a small sandstone temple with a shikhara and a saffron flag
+  const sx = 150, sb = GHAT_TOP + 40;
+  blob(m, [[sx - 120, sb], [sx - 120, sb - 260], [sx + 120, sb - 260], [sx + 120, sb]], '#d8a870', 1, 0.05);
+  blob(m, [[sx - 105, sb - 250], [sx - 70, sb - 520], [sx, sb - 600], [sx + 70, sb - 520], [sx + 105, sb - 250]], '#e2b47a', 1, 0.35);
+  for (let i = 1; i < 6; i++) { const y = sb - 260 - i * 55, w = 100 - i * 13; stroke(m, sx - w, y, sx + w, y, 5, '#b88450', 0.8); }
+  stroke(m, sx + 40, sb - 520, sx + 40 * 0.2, sb - 260, 30, '#f2cc90', 0.5);     // sun side
+  dab(m, sx, sb - 606, 18, 14, 0, '#e6b450'); stroke(m, sx, sb - 610, sx, sb - 740, 5, '#6a4a2a');
+  blob(m, [[sx, sb - 740], [sx + 110, sb - 712], [sx, sb - 684]], '#ff8a1e', 1, 0.3);
+  blob(m, [[sx - 46, sb], [sx - 46, sb - 150], [sx, sb - 200], [sx + 46, sb - 150], [sx + 46, sb]], '#3a2418', 1, 0.3);
+  glow(m, sx, sb - 70, 70, '#ffb050', 0.5); dab(m, sx, sb - 60, 8, 12, 0, '#ffe8a0');
+  // brass pots and marigold garlands on the top step
+  [[300, GHAT_TOP + 90, 26], [350, GHAT_TOP + 104, 20]].forEach(([px, py, s]) => { dab(m, px, py, s, s * 0.85, 0, '#c8902a'); dab(m, px, py - s * 0.8, s * 0.5, s * 0.2, 0, '#e8b44a'); stroke(m, px - s * 0.6, py - s * 0.3, px - s * 0.2, py - s * 0.7, 4, '#ffe8a0', 0.8); });
+  for (let i = 0; i < 26; i++) { const t = i / 25; dab(m, sx - 90 + t * 180, sb - 262 + Math.sin(t * Math.PI) * 34, 8, 8, 0, i % 2 ? '#ff9a1e' : '#ffc83a', 0.95); }
+  const g = fg.x;
+  for (let i = 0; i < 50; i++) dab(g, -M + r() * (W + 2 * M), H - 10 + r() * 70, 90, 26, 0, '#6a5040', 0.6);
+  return { kind: 'ghat', layers: [sky, far, mid, fg], sky, far, mid, fg };
+}
+function ghatLive(ctx, t, a = 1) {      // sun glitter on the river
+  for (let i = 0; i < 60; i++) { const h1 = hash(i * 3.7), h2 = hash(i * 5.3), y = HORIZON + 30 + Math.pow(h2, 1.3) * 360, x = 820 + (h1 - 0.5) * (220 + h2 * 300) + Math.sin(t * 0.8 + i) * 10;
+    stroke(ctx, x, y, x + 16 + h2 * 50, y, 2 + h2 * 3, '#fffbe8', a * (0.2 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(t * (1.4 + h1 * 2) + i * 2.3), 2))); }
+}
+function ghat(ctx, bg, cam, t, mid) { drawLayer(ctx, cam, bg.sky); drawLayer(ctx, cam, bg.far); withCam(ctx, cam, bg.far.depth, c => ghatLive(c, t)); drawLayer(ctx, cam, bg.mid); if (mid) withCam(ctx, cam, 0.6, mid); drawLayer(ctx, cam, bg.fg); }
+
+// ---- a forest clearing by day: tall sal trees, sun shafts, a grassy glade with wildflowers, a sage's hut at the edge ----
+const GLADE_Y = 1300;
+function buildGlade() {
+  const r = rng(7202), sky = newLayer(0.05), far = newLayer(0.25), mid = newLayer(0.6), fg = newLayer(1.25);
+  wash(sky.x, r, -M, -M, W + 2 * M, H + 2 * M, [[0, '#6aa6d8'], [.4, '#b4d8ec'], [.7, '#d8ecc8'], [1, '#a8cc90']], { n: 200, alpha: 0.5, th: [30, 80], len: [240, 700] });
+  dayClouds(sky.x, r, 3, 120, 420);
+  const f = far.x;
+  for (let i = 0; i < 9; i++) dayTree(f, r, -80 + i * 150 + r() * 60, GLADE_Y - 120, 700 + r() * 260, 170, { n: 120, dark: '#3e7050', mid: '#5c9466', lit: '#94c47c', hi: '#d0e8a8', trunk: '#6a5a4a', litDir: -1 });
+  const gg = f.createLinearGradient(0, GLADE_Y - 260, 0, GLADE_Y); gg.addColorStop(0, rgba('#c8e0b0', 0)); gg.addColorStop(1, rgba('#c8e0b0', 0.55)); f.fillStyle = gg; f.fillRect(-M, GLADE_Y - 260, W + 2 * M, 300);
+  const m = mid.x;
+  dayGrass(m, r, GLADE_Y - 60, H + M, { base: [[0, '#9ccc68'], [.3, '#6aa84e'], [1, '#3a7038']] });
+  for (let i = 0; i < 140; i++) { const px = -M + r() * (W + 2 * M), py = GLADE_Y - 40 + Math.pow(r(), 0.8) * 640; dab(m, px, py, 5 + r() * 5, 4 + r() * 4, 0, ['#ffd23a', '#ffffff', '#e84a8a', '#a86ae0'][Math.floor(r() * 4)], 0.95); }
+  // a sage's hut at the right edge (daylight thatch)
+  const hx = 900, hb = GLADE_Y + 20, hw = 380, hh = 400;
+  m.fillStyle = '#b08a5a'; m.fillRect(hx - hw * 0.36, hb - hh * 0.44, hw * 0.72, hh * 0.44);
+  for (let i = 0; i < 6; i++) stroke(m, hx - hw * 0.36, hb - hh * 0.4 + i * 30, hx + hw * 0.36, hb - hh * 0.4 + i * 30, 3, '#8a6a42', 0.6);
+  blob(m, [[hx - 30, hb], [hx - 30, hb - 120], [hx, hb - 140], [hx + 30, hb - 120], [hx + 30, hb]], '#3a2818', 1, 0.3);
+  blob(m, [[hx - hw * 0.6, hb - hh * 0.38], [hx, hb - hh], [hx + hw * 0.6, hb - hh * 0.38], [hx, hb - hh * 0.46]], '#c8a060', 1, 0.25);
+  for (let i = 0; i < 140; i++) { const t = r(), a = (t - 0.5) * 1.8; stroke(m, hx + Math.sin(a) * 20, hb - hh + 20, hx + Math.sin(a) * hw * 0.62, hb - hh * 0.4, 3 + r() * 3, r() < .5 ? '#e8c880' : '#a88048', 0.5); }
+  dayTree(m, r, 120, GLADE_Y + 240, 1150, 330, { n: 300, litDir: 1, trunk: '#6a4a30' });
+  // sun shafts from the upper left (painted once, soft)
+  m.save(); m.globalCompositeOperation = 'screen'; for (let i = 0; i < 4; i++) { const x0 = 300 + i * 180; const g = m.createLinearGradient(x0, 0, x0 + 260, GLADE_Y); g.addColorStop(0, rgba('#fff4c8', 0.22)); g.addColorStop(1, rgba('#fff4c8', 0)); m.fillStyle = g; m.beginPath(); m.moveTo(x0, -M); m.lineTo(x0 + 70, -M); m.lineTo(x0 + 330, GLADE_Y); m.lineTo(x0 + 200, GLADE_Y); m.closePath(); m.fill(); } m.restore();
+  const g = fg.x;
+  for (let i = 0; i < 160; i++) { const px = -M + r() * (W + 2 * M), py = H + 30 + r() * 60, hh2 = 80 + r() * 140; stroke(g, px, py, px + (r() - .5) * 100, py - hh2, 6 + r() * 8, jit(r() < .3 ? '#5a9a48' : '#2e5a2c', r, 8), 1, (r() - .5) * .5); }
+  return { kind: 'glade', layers: [sky, far, mid, fg], sky, far, mid, fg };
+}
+function glade(ctx, bg, cam, t, mid) { drawLayer(ctx, cam, bg.sky); drawLayer(ctx, cam, bg.far); drawLayer(ctx, cam, bg.mid); if (mid) withCam(ctx, cam, 0.6, mid); drawLayer(ctx, cam, bg.fg); }
+
+// ---- a royal garden: a lotus pond, a white marble pavilion with gold domes, flowering trees, a stone path ----
+const GARDEN_Y = 1360;
+function buildGarden() {
+  const r = rng(7303), sky = newLayer(0.05), far = newLayer(0.3), mid = newLayer(0.6), fg = newLayer(1.25);
+  wash(sky.x, r, -M, -M, W + 2 * M, H + 2 * M, DAY_SKY.noon, { n: 220, alpha: 0.5, th: [30, 80], len: [240, 700] });
+  dayClouds(sky.x, r, 5, 140, 620);
+  const f = far.x;
+  // pavilion: marble platform, four pillars, a gold dome
+  const px = 620, pb = 1000;
+  blob(f, [[px - 260, pb], [px - 260, pb - 40], [px + 260, pb - 40], [px + 260, pb]], '#f2ece0', 1, 0.05);
+  for (let k = -2; k <= 2; k++) { if (!k) continue; const x = px + k * 95; blob(f, [[x - 16, pb - 40], [x - 14, pb - 330], [x + 14, pb - 330], [x + 16, pb - 40]], '#faf6ee', 1, 0.05); stroke(f, x + 8, pb - 40, x + 8, pb - 330, 8, '#d8d0c4', 0.7); stroke(f, x - 20, pb - 330, x + 20, pb - 330, 8, '#e6b450'); }
+  blob(f, [[px - 240, pb - 330], [px - 240, pb - 370], [px + 240, pb - 370], [px + 240, pb - 330]], '#f6f0e4', 1, 0.05); stroke(f, px - 240, pb - 352, px + 240, pb - 352, 6, '#e6b450');
+  blob(f, [[px - 170, pb - 370], [px - 150, pb - 470], [px - 60, pb - 540], [px, pb - 556], [px + 60, pb - 540], [px + 150, pb - 470], [px + 170, pb - 370]], '#f0c45a', 1, 0.45);
+  stroke(f, px - 90, pb - 480, px - 40, pb - 530, 18, '#fff0b0', 0.6); stroke(f, px, pb - 556, px, pb - 620, 6, '#e6b450'); dab(f, px, pb - 626, 10, 10, 0, '#f6d27a');
+  [-60, 110, 250, 990, 1140].forEach((tx, i) => dayTree(f, r, tx, pb + 10, 300 + r() * 120, 110, { n: 60, flowers: i % 2 ? '#ff8ab0' : '#ffe0a0', dark: '#2e6a40', mid: '#4e9a52', lit: '#8ccc62' }));
+  for (let i = 0; i < 9; i++) { const hx = 380 + i * 60; blob(f, [[hx - 34, pb + 10], [hx - 30, pb - 40 - (i % 2) * 14], [hx + 30, pb - 40 - (i % 2) * 14], [hx + 34, pb + 10]], jit('#3e8a48', r, 8), 1, 0.6); }   // a low clipped hedge before the pavilion
+  dayGrass(f, r, pb - 10, GARDEN_Y + 40, { n: 300, base: [[0, '#8cc460'], [1, '#5a9a48']] });
+  const m = mid.x;
+  // lotus pond (an ellipse in the middle ground) with pads and pink lotuses
+  m.save(); m.beginPath(); m.ellipse(540, GARDEN_Y + 70, 620, 150, 0, 0, TAU); m.clip();
+  wash(m, r, -M, GARDEN_Y - 90, W + 2 * M, 330, [[0, '#7ac0d8'], [.5, '#4a98b8'], [1, '#2e7898']], { n: 140, alpha: 0.6, th: [6, 16], len: [120, 360] });
+  for (let i = 0; i < 40; i++) { const lx = -40 + r() * 1160, ly = GARDEN_Y - 40 + r() * 200, s = 0.6 + (ly - GARDEN_Y + 40) / 200; dab(m, lx, ly, 34 * s, 13 * s, 0, jit('#3e8a44', r, 10), 0.95); stroke(m, lx - 26 * s, ly - 2, lx + 20 * s, ly - 5 * s * 0.4, 2.5, '#8cd070', 0.7);
+    if (r() < .35) { dab(m, lx + 6, ly - 12 * s, 11 * s, 9 * s, 0, '#f07aa8'); dab(m, lx + 6, ly - 16 * s, 6 * s, 7 * s, 0, '#ffd0e0'); } }
+  m.restore();
+  stroke(m, -80, GARDEN_Y + 70, 1160, GARDEN_Y + 70, 0, '#000', 0);
+  m.save(); m.lineWidth = 16; m.strokeStyle = '#e8dcc8'; m.beginPath(); m.ellipse(540, GARDEN_Y + 70, 626, 156, 0, 0, TAU); m.stroke(); m.restore();
+  wash(m, r, -M, GARDEN_Y + 220, W + 2 * M, H + M - GARDEN_Y - 220, [[0, '#e8dcc8'], [.3, '#d8c8ac'], [1, '#b8a484']], { n: 100, alpha: 0.5, th: [12, 30], len: [200, 500] });
+  for (let i = 0; i < 9; i++) stroke(m, -M, GARDEN_Y + 260 + i * 70, W + M, GARDEN_Y + 260 + i * 70, 3, '#c8b494', 0.5);
+  dayTree(m, r, -20, GARDEN_Y + 280, 1050, 300, { n: 300, litDir: 1, flowers: '#ff7aa8', dark: '#2a6038', mid: '#4a944e', lit: '#88c860' });
+  dayTree(m, r, 1120, GARDEN_Y + 300, 900, 240, { n: 220, litDir: -1, flowers: '#ffd84a', dark: '#2a6038', mid: '#4a944e', lit: '#88c860' });
+  const g = fg.x;
+  for (let i = 0; i < 40; i++) { const x0 = -M + r() * (W + 2 * M); dab(g, x0, H + 20 + r() * 40, 70, 40, 0, '#2a5a30', 0.9); dab(g, x0 + 10, H - 6 + r() * 30, 9, 9, 0, ['#ff7aa8', '#ffd84a', '#ffffff'][i % 3], 0.95); }
+  return { kind: 'garden', layers: [sky, far, mid, fg], sky, far, mid, fg };
+}
+function garden(ctx, bg, cam, t, mid) { drawLayer(ctx, cam, bg.sky); drawLayer(ctx, cam, bg.far); drawLayer(ctx, cam, bg.mid); if (mid) withCam(ctx, cam, 0.6, mid); drawLayer(ctx, cam, bg.fg); }
