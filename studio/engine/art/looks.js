@@ -330,7 +330,7 @@ function lookCutType(TL, i) {
   const sh = TL.shots[i]; if (sh.in) return sh.in; if (!LK) return null;
   if (LK.smartCuts) {   // the cut fits the beat: warm glow into a reveal, a quick whip into action, a soft dissolve for the rest
     if (sh.cta) return 'dissolve'; if (sh.reveal) return LK.clean ? 'dissolve' : 'glow';
-    if (/\b(roar\w*|war|battle|fight\w*|strike|struck|arrows?|attack\w*|kill\w*|slay|slew|charge\w*|chase\w*)\b/i.test(sh.en || '')) return 'whip';
+    if (/\b(roar\w*|war|battle|fight\w*|strike|struck|arrows?|attack\w*|kill\w*|slay|slew|charge\w*|chase\w*)\b/i.test(sh.en || '')) return LK.clean ? 'dissolve' : 'whip';   // clean: plain cross-fades only (the whip read as a blurry glitch, M07 21 s, Dec 13)
     return 'dissolve';
   }
   return LK.cuts[(i - 1) % LK.cuts.length];

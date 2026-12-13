@@ -123,6 +123,19 @@ function drawLayer(ctx, cam, layer) {
   const d = typeof dofAmount === 'function' ? dofAmount(layer.depth, cam) : 0;   // LOOK focus pull: far layers soften (a pre-blurred copy faded in)
   const LV = typeof LK !== 'undefined' && LK && LK.live, tt = typeof NOW_T !== 'undefined' ? NOW_T : 0;   // LOOK live sets: the sky drifts, trees sway in the breeze
   const sky = LV && layer.depth <= 0.12 ? 34 * Math.sin(tt * TAU / 46 + 1.7) : 0, sk = LV && layer.depth >= 0.25 && layer.depth < 1.0 && SWAY_SETS[layer.kind] ? (0.0032 * (WIND(tt) - 0.5) * 2 + 0.0014 * Math.sin(tt * 0.9 + layer.depth * 7)) * (0.6 + 0.4 * layer.depth) : 0;
+  // LOOK clean: a foreground layer (grass, frame trunks, leaf blobs, depth > 1.1) stays a soft fringe at the bottom of the frame:
+  // with a zoom or a downward pan its dark strokes rose over the figures (A17 27 s, owner Dec 13). Drawn on a scratch canvas, then masked.
+  if (typeof LK !== 'undefined' && LK && LK.clean && layer.depth > 1.1 && typeof document !== 'undefined') {
+    const cv = ctx.canvas, T = drawLayer._fg || (drawLayer._fg = document.createElement('canvas')); if (T.width !== cv.width || T.height !== cv.height) { T.width = cv.width; T.height = cv.height; }
+    const tc = T.getContext('2d'); tc.setTransform(1, 0, 0, 1, 0, 0); tc.globalCompositeOperation = 'source-over'; tc.globalAlpha = 1; tc.clearRect(0, 0, T.width, T.height);
+    tc.setTransform(ctx.getTransform()); drawLayerRaw(tc, cam, layer, d, 0, 0);
+    tc.setTransform(1, 0, 0, 1, 0, 0); const g = tc.createLinearGradient(0, T.height * (LK.fgFringe0 || 0.84), 0, T.height * (LK.fgFringe1 || 0.93)); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
+    tc.globalCompositeOperation = 'destination-in'; tc.fillStyle = g; tc.fillRect(0, 0, T.width, T.height); tc.globalCompositeOperation = 'source-over';
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(T, 0, 0); ctx.restore(); return;
+  }
+  drawLayerRaw(ctx, cam, layer, d, sky, sk);
+}
+function drawLayerRaw(ctx, cam, layer, d, sky, sk) {
   withCam(ctx, cam, layer.depth, c => { if (sky) c.translate(sky, 0); if (sk) c.transform(1, 0, sk, 1, -sk * (H + M), 0); c.drawImage(typeof VX === 'function' && VX('haze') ? hazedLayer(layer) : layer.c, -M, -M); if (d > 0.02) { const a = c.globalAlpha; c.globalAlpha = a * d; c.drawImage(blurredLayer(layer), -M, -M); c.globalAlpha = a; } });
 }
 function newLayer(depth) { const c = mk(W + 2 * M, H + 2 * M), x = c.getContext('2d'); x.translate(M, M); return { c, x, depth }; }

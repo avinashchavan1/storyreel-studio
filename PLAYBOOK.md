@@ -174,3 +174,10 @@ Each rule has a mechanism in the engine; keep both.
     sharpen of the art (not captions). The calm camera aims at the main face and eases it toward the upper third. New reels: script.json
     `"fps": 30` and a `"palette"` (dawn, day, dusk, night, devotion, court, battle, forest, sorrow, storm). New `act()` gestures: explain,
     present, think, raise, heart, shield, wonder. The rules for drawing are in STYLE_GUIDE.md section 5a.
+50. **Look at every render before it goes up (owner, 13 Dec 2026: "why you leak such issues in the render?").** Automatic QA only measures
+    (faces under text, frozen, edge gaps, loudness), so a dark stripe (A08), a black unpainted band (A104), grass strokes over the figures
+    (A17) and a strip hanging under seated people (M07, M09, M11, A38, A62) all passed it. Now: `reel_qa.py` also fails on a near-black band or
+    stripe inside the picture, a QA FAIL stops the upload, and it writes `out/<ID>_contact.jpg` (a frame every 1.5 s) that is LOOKED AT, frame by
+    frame, before upload. Engine fixes from the same sweep: seated figures end their pleats at the lap; in the clean look the near foreground
+    (depth > 1.1: grass, frame trunks, leaf blobs) stays a soft fringe in the bottom ~12 % of the frame, and every cut is a plain cross-fade
+    (no whip pan). Any new set must paint everything between its horizon and its ground line.
