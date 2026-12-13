@@ -135,7 +135,7 @@ function buildHook() {
 }
 
 // ---- Deep forest ----
-function buildForest() {
+function buildForest(o = {}) {   // o.frame === false: no dark trunks framing the near edges (they slide across figures under a pushed-in camera)
   const r = rng(77), back = newLayer(0.05), l1 = newLayer(0.3), l2 = newLayer(0.55), l3 = newLayer(0.85), fg = newLayer(1.3);
   wash(back.x, r, -M, -M, W + 2 * M, H + 2 * M, [[0, '#0d0b2e'], [.3, '#2a2160'], [.52, '#6a4a94'], [.62, '#9a6aa6'], [.75, '#3a2a68'], [1, '#100c2c']], { n: 600, alpha: 0.35, th: [30, 90], len: [200, 600] });
   glow(back.x, 560, 1010, 620, '#e0a6cc', 0.42); glow(back.x, 560, 1010, 260, '#f6d6e0', 0.35);
@@ -160,7 +160,7 @@ function buildForest() {
   trunks(l3, 4, '#17143c', 54, 84, 1330, 1460, '#4a3f86');
   // foreground frame
   const f = fg.x; f.fillStyle = '#07081a';
-  [[-70, 150], [1085, 130]].forEach(([bx, ww], k) => { f.beginPath(); f.moveTo(bx - ww, H + M); f.quadraticCurveTo(bx - ww * 0.3, 900, bx - ww * 0.5 + (k ? 60 : -40), -M); f.lineTo(bx + ww * 0.5 + (k ? 60 : -40), -M); f.quadraticCurveTo(bx + ww * 0.4, 900, bx + ww, H + M); f.closePath(); f.fill(); });
+  if (o.frame !== false) [[-70, 150], [1085, 130]].forEach(([bx, ww], k) => { f.beginPath(); f.moveTo(bx - ww, H + M); f.quadraticCurveTo(bx - ww * 0.3, 900, bx - ww * 0.5 + (k ? 60 : -40), -M); f.lineTo(bx + ww * 0.5 + (k ? 60 : -40), -M); f.quadraticCurveTo(bx + ww * 0.4, 900, bx + ww, H + M); f.closePath(); f.fill(); });
   for (let i = 0; i < 120; i++) { const px = -M + r() * (W + 2 * M), py = -M + r() * 300 * Math.abs(px - 540) / 540; dab(f, px, py, 60 + r() * 70, 18 + r() * 16, r() * 3, jit('#07081a', r, 4), 1); }
   for (let i = 0; i < 150; i++) { const px = -M + r() * (W + 2 * M), py = H + 60, hh = 100 + r() * 190; stroke(f, px, py, px + (r() - .5) * 130, py - hh, 7 + r() * 10, jit('#06071a', r, 5), 1, (r() - .5) * .5); }
   return { layers: [back, l1, l2, l3, fg], back, l1, l2, l3, fg };
