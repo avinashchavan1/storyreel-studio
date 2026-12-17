@@ -29,6 +29,7 @@ S = `series/<series id>` (channel.json → series.id); R = `S/reels/<ID>`. Keep 
   "[serious] <'this is the real story' in the narration language>"], `"sloka_unit": 1`, `"sloka": {lines, ref, en, translit}`; shots.js `slokaSource(...)`.
   Record the verse 3 ways (tags [reverently] [slowly] / [with deep devotion] [chanting] / [solemnly] [expressively]) as s02_1_t1..t3, measure pitch
   movement (librosa pyin, std in semitones) + ASR, pin the best take that stays under the shouting guard: `"force_take": {"1": k}`.
+- Hook (STYLE_GUIDE 3a): a flat claim about a famous figure + a belief everyone holds, not a "Did … really?" question; set `"hook_broad"` (who + the belief); no 🪝 warnings in `check`.
 - Hook options: write 3 claim-first hooks in `hook_options` ([{hi, en, card}], option 1 = your pick), run `python3 scripts/hook_options.py <ID>` from the repo root, and use the owner's pick (app Script tab → `reels.hook_choice`) if there is one.
 - Narrator `units` with calm tags only; `unit_gap` between units; short shots get `"min"`. A one-word unit after a pause can get dropped: give it its own unit.
 - Also: `source`, `source_card`, `avoid`, `verify_note`, `caption`, `youtube_title`, `comment_prompt`, `hashtags`,

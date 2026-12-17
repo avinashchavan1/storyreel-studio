@@ -42,11 +42,20 @@ retellings, we never mock the tradition or the people who believe them.
 
 | # | Beat | Length | Rules |
 |---|------|--------|-------|
-| 1 | **Hook question** | 2.5–4 s | A belief everyone knows, asked as a question. Big title text on screen, under 5 words. |
+| 1 | **Hook claim** | 2.5–4 s | A belief everyone knows, busted as a flat statement (3a). Big title text on screen, under 5 words. |
 | 2 | **Source card** | 5–7 s | "वाल्मीकि रामायण, <कांड>, सर्ग X से Y। ये है असली कहानी।" Manuscript plus "CRITICAL EDITION". |
 | 3–n | **Story** | 30–55 s | 6–14 shots, about one line each. Alternate narrator lines with character lines (the verse made speech). Escalate. |
 | n-1 | **The reveal / payoff** | 4–6 s | Three short stamps ("कोई रेखा नहीं। कोई मंत्र नहीं। बस, एक प्रार्थना।") plus one big visual moment. |
 | n | **End card** | 3.5–4.5 s | Series title, tagline and FOLLOW. CTA: "ऐसी और अनसुनी कहानियों के लिए, फ़ॉलो करें।" |
+
+### 3a. Hooks (PLAYBOOK rule 51)
+1. **State the claim, don't ask it.** "<Famous figure> was not <what everyone believes>." beats "Did … really …?". The question can follow in the
+   next line. A list claim works too: "3 things <source> never said about <famous figure>."
+2. **Broaden first, then get specific.** Line 1 names a figure almost everyone in the audience knows and a belief, phrase, festival or picture almost
+   everyone has heard; the narrow detail comes after 3 s. Write it in script.json `"hook_broad"` (who + the belief). No broad version → move the idea down.
+3. **Promise, then prove:** show the proof on screen (verse band, quote card) on the key beat and say what it means.
+4. Short: ~6-12 spoken words; card 5 words or fewer. Accuracy and respect rules still win.
+`make_reel.py check` prints 🪝 lines when a hook breaks 1, 2 or 4 (a warning).
 
 **Writing:**
 - **Language:** Hinglish/Hindi in Devanagari, simple spoken Hindi; avoid Sanskritised Hindi unless it is quoted.
