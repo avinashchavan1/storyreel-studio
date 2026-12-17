@@ -169,6 +169,30 @@ for _f in ([_sf] if _sf and os.path.exists(os.path.join(ROOT, "audio", _sf)) els
     music = _sc
     print("score:", _f, f"{len(_raw) / 8 / SR:.1f}s, level matched to the synthesized bed"); break
 
+# ---------------- SHORT40 build-up (owner, Dec 17 2026: "build-up songs", music that grows into the reveal) ----------------
+# The short's one library track starts soft and dark, grows (louder and brighter, as if instruments join) until the reveal line,
+# takes a half-second breath just before it, holds through the reveal shot, then settles for the payoff and the CTA.
+# Peak = the last shot after the hook marked "reveal": true (else the last story shot). script.json → short.build: false turns
+# it off; {"peak": <shot id>} picks the shot. music_lib.py short picks the track section whose own swell lands on the peak.
+_BU = (json.load(open(os.path.join(ROOT, "src", "script.json"), encoding="utf-8")).get("short") or {}).get("build", True)
+if SHORT and _sf == "score_short.mp3" and _BU is not False:
+    from scipy.signal import butter, sosfiltfilt
+    _SJ = json.load(open(os.path.join(ROOT, "src", "script.json"), encoding="utf-8"))
+    _rv = {s["id"] for s in _SJ["shots"] if s.get("reveal")}
+    _story = [s for s in TL["shots"] if not s.get("cta")]
+    _pk = next((s for s in TL["shots"] if isinstance(_BU, dict) and s["id"] == _BU.get("peak")), None) or ([s for s in _story[1:] if s["id"] in _rv] or _story[-1:])[-1]
+    _cta = next((s for s in TL["shots"] if s.get("cta")), None)
+    _Tp, _Te = _pk["vStart"], _pk["start"] + _pk["dur"]; _Tc = _cta["start"] if _cta else TOTAL
+    _ks = np.linspace(0, 1, 21)
+    _xt = list(max(_Tp - 0.5, 1.0) * _ks) + [_Tp - 0.3, _Tp + 0.05, _Tp + 0.4, _Te, _Te + 1.5, max(_Tc, _Te + 1.6), TOTAL + 2]
+    _yl = list(0.50 + 0.80 * _ks ** 1.6) + [0.40, 0.40, 1.35, 1.35, 1.05, 1.05, 1.0]      # level: soft -> full, a breath, the peak, settle
+    _yb = list(0.35 + 0.60 * _ks ** 1.6) + [0.95, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]            # brightness: low-passed -> open
+    _xt = np.maximum.accumulate(np.array(_xt) + np.arange(len(_xt)) * 1e-4)                # strictly rising, whatever the timings
+    _tt = np.arange(N) / SR; _lvl = np.interp(_tt, _xt, _yl); _br = np.interp(_tt, _xt, _yb)
+    _dark = sosfiltfilt(butter(2, 1100, "low", fs=SR, output="sos"), music, axis=0)
+    music = (_dark * (1 - _br)[:, None] + music * _br[:, None]) * _lvl[:, None]
+    print(f"build-up: peak at shot {_pk['id']} ({_Tp:.1f} s), held to {_Te:.1f} s (script.json short.build: false to turn off)")
+
 # ---------------- voices ----------------
 def rd(p):
     w = wave.open(p); x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float64) / 32768; return x
