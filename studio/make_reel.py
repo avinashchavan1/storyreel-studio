@@ -100,9 +100,23 @@ def check(reel):
             probs.append(f"claim without a source link: {c['claim']} (add 'sources': [url, ...])")
     print(f"{s['reel']} — {s['title']}\n  shots {len(s['shots'])} · est. length {est:.0f}s (target 60-90, up to ~120 when the evidence needs it) · ElevenLabs chars/take {narr}")
     for p in probs: print("  ⚠", p)
+    for w in hook_check(s): print("  🪝", w)      # hook rules (STYLE_GUIDE 3a; a warning)
     for w in colour_check(reel): print("  🎨", w)   # owner, Dec 13 2026: characters always look good and vibrant (a warning: locked looks need the owner)
     if not probs: print("  ✓ script passes")
     return not probs
+
+def hook_check(s):
+    """Hook rules (STYLE_GUIDE 3a; PLAYBOOK rule 51): a flat claim beats a yes/no question, and a hook that needs the story already known
+    reaches far fewer people than one naming a famous figure and a belief everyone holds. Warnings only: posted reels keep their hooks."""
+    w = []; sh = s["shots"][0]; en = (sh.get("en") or "").strip(); hi = (sh.get("hi") or "")
+    if re.match(r"(?i)^(did|was|is|were|does|do|has|had|can|could)\b", en) or re.search(r"(^|\s)क्या\s", re.sub(r"\[[^\]]*\]", "", hi)[:40]):
+        w.append(f"hook is a yes/no question ('{en[:60]}'): open with the flat claim instead ('<famous figure> was not <what everyone believes>.')")
+    if len(en.split()) > 14: w.append(f"hook runs {len(en.split())} words: keep the claim to ~6-12 words; the detail comes after 3 s")
+    cd = sh.get("card") or []; card = " ".join((x[0] if isinstance(x, list) else str(x)) for x in cd) if isinstance(cd, list) else str(cd)
+    if card and len(card.split()) > 6: w.append(f"hook card has {len(card.split())} words: 5 or fewer, big")
+    if not s.get("hook_broad"): w.append("no 'hook_broad' note: name the famous figure + the belief almost everyone has heard (broaden the hook; detail after 3 s)")
+    return w
+
 
 def colour_check(reel):
     """Owner, Dec 13 2026: "I always want characters to look good and vibrant". Flags a character whose skin and clothes are nearly the

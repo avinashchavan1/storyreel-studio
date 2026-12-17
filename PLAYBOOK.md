@@ -181,3 +181,9 @@ Each rule has a mechanism in the engine; keep both.
     frame, before upload. Engine fixes from the same sweep: seated figures end their pleats at the lap; in the clean look the near foreground
     (depth > 1.1: grass, frame trunks, leaf blobs) stays a soft fringe in the bottom ~12 % of the frame, and every cut is a plain cross-fade
     (no whip pan). Any new set must paint everything between its horizon and its ground line.
+51. **Hooks: a flat claim about something everyone knows (owner, 17 Dec 2026, from an Instagram hook guide + the channel's own views).**
+    A myth-bust stated as a claim ("<famous figure> was not <what everyone believes>.") outdid "Did … really …?" questions, and hooks that need the
+    story already known reached 2-10x fewer people. So: line 1 states the claim, about a figure almost everyone knows and a belief almost everyone
+    has heard; the narrow detail comes after 3 s; ~6-12 spoken words, card 5 words or fewer; promise, then prove it on screen (verse band).
+    script.json `"hook_broad"` names who + which belief; `make_reel.py check` prints 🪝 warnings (STYLE_GUIDE 3a). If an idea has no broad hook,
+    move it down the bank.
