@@ -1,6 +1,6 @@
 // ===== storyreel-studio art library: figure rigs (gouache cut-outs with poses, blinks, gaze, IK hands) =====
 // A character is data: CH.<key> = { kind: 'man'|'woman'|'monk'|'demon', skin, skinSh, cloth, clothSh, sash|border|blouse, hair,
-//   optional flags: god (crown), sage (beard; monk+sage = matted jata), elder, plain (no jewellery), vanara (muzzle, fur cap, tail),
+//   optional flags: god (crown), sage (beard; monk+sage = matted jata), elder, plain (no jewellery), poor (no arm ring or necklace either), vanara (muzzle, fur cap, tail),
 //   bear (round ears, long snout; with vanara), band (gold head band), crown (vanara crown), bow (bow + quiver), ruff,
 //   garland: 'gold'|'flowers' (also per pose: P({garland})), ears + tail (vanara signs on a human face; fur = ear colour) }.
 // Draw: drawFigure(ctx, CH.key, P({ pose overrides }), { x, y, s, face: ±1 }, light). A series adds its own cast in art/chars.js:
@@ -286,7 +286,7 @@ function figureBody(x, ch, p) {
     limb(x, shd, a.el, 0.052 * armW, 0.042 * armW, c); limb(x, a.el, a.hand, 0.04 * armW, 0.03 * armW, c);
     if (!far) { limb(x, add(shd, [0.004, 0.012]), add(a.el, [0.004, 0.01]), 0.022 * armW, 0.018 * armW, skinSh, 0.45); }
     if (fem) { limb(x, shd, [lerp(shd[0], a.el[0], 0.48), lerp(shd[1], a.el[1], 0.48)], 0.058, 0.052, ch.blouse ? (far ? mix(ch.blouse, '#000000', 0.3) : ch.blouse) : far ? '#7a1c1e' : '#b8261e'); if (!ch.elder && !ch.plain) for (let i = 0; i < 3; i++) { const t = 0.8 + i * 0.07, c2 = [lerp(a.el[0], a.hand[0], t), lerp(a.el[1], a.hand[1], t)]; dab(x, c2[0], c2[1], 0.02, 0.02, 0, i === 1 ? '#c4261e' : GOLD); } }
-    if (man) { const c2 = [lerp(shd[0], a.el[0], 0.45), lerp(shd[1], a.el[1], 0.45)]; const an = Math.atan2(a.el[1] - shd[1], a.el[0] - shd[0]); x.save(); x.translate(c2[0], c2[1]); x.rotate(an); x.fillStyle = GOLD; x.fillRect(-0.012, -0.027, 0.024, 0.054); x.fillStyle = GOLDSH; x.fillRect(-0.012, 0.008, 0.024, 0.019); if (typeof hfGlint === 'function') hfGlint(x, -0.004, -0.016, 0.0065); x.restore(); }
+    if (man && !ch.poor) { const c2 = [lerp(shd[0], a.el[0], 0.45), lerp(shd[1], a.el[1], 0.45)]; const an = Math.atan2(a.el[1] - shd[1], a.el[0] - shd[0]); x.save(); x.translate(c2[0], c2[1]); x.rotate(an); x.fillStyle = GOLD; x.fillRect(-0.012, -0.027, 0.024, 0.054); x.fillStyle = GOLDSH; x.fillRect(-0.012, 0.008, 0.024, 0.019); if (typeof hfGlint === 'function') hfGlint(x, -0.004, -0.016, 0.0065); x.restore(); }
     if (dem) { const c2 = [lerp(a.el[0], a.hand[0], 0.82), lerp(a.el[1], a.hand[1], 0.82)]; dab(x, c2[0], c2[1], 0.03, 0.03, 0, GOLDSH); }
     if (handType !== 'namaste') drawHand(x, a.hand, a.el, handType, c, skinSh);
   };
@@ -349,8 +349,8 @@ function figureBody(x, ch, p) {
     line(x, tp([[0.03, -0.215], [0.06, -0.2], [0.082, -0.215]]), 0.006, skinSh, 0.6);
     if (man) {
       line(x, tp([[0.075, -0.295], [0.02, -0.17], [-0.07, -0.03]]), 0.042, ch.sash); line(x, tp([[0.082, -0.285], [0.03, -0.165], [-0.058, -0.03]]), 0.008, mix(ch.sash, '#ffffff', 0.4), 0.6);
-      line(x, tp([[-0.035, -0.3], [0.02, -0.255], [0.07, -0.292]]), 0.014, GOLD);
-      if (ch.god) { for (let i = 0; i < 9; i++) { const t = i / 8, q = add(hip, rot([lerp(-0.06, 0.07, t) * bw, -0.3 + Math.sin(t * Math.PI) * 0.17], lean)); dab(x, q[0], q[1], 0.016, 0.016, 0, i % 2 ? '#d42a2a' : '#f0503a'); } } dab(x, add(hip, rot([0.02, -0.248], lean))[0], add(hip, rot([0.02, -0.248], lean))[1], 0.014, 0.016, 0, '#c4261e');
+      if (!ch.poor) line(x, tp([[-0.035, -0.3], [0.02, -0.255], [0.07, -0.292]]), 0.014, GOLD);
+      if (ch.god) { for (let i = 0; i < 9; i++) { const t = i / 8, q = add(hip, rot([lerp(-0.06, 0.07, t) * bw, -0.3 + Math.sin(t * Math.PI) * 0.17], lean)); dab(x, q[0], q[1], 0.016, 0.016, 0, i % 2 ? '#d42a2a' : '#f0503a'); } } if (!ch.poor) dab(x, add(hip, rot([0.02, -0.248], lean))[0], add(hip, rot([0.02, -0.248], lean))[1], 0.014, 0.016, 0, '#c4261e');
       // hip wrap + pleats
       blob(x, tp([[-0.09, -0.035], [-0.088, 0.07], [0, 0.1], [0.09, 0.065], [0.085, -0.04], [0, -0.055]]), cloth, 1, 0.4);
       const pl = lerp(0.27, 0.075, Math.min(1, Math.max(0, p.sit * 2 - 0.4)));   // front pleats end at the lap when seated (they hung below it as a strip, owner Dec 13)
