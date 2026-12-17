@@ -187,3 +187,14 @@ Each rule has a mechanism in the engine; keep both.
     has heard; the narrow detail comes after 3 s; ~6-12 spoken words, card 5 words or fewer; promise, then prove it on screen (verse band).
     script.json `"hook_broad"` names who + which belief; `make_reel.py check` prints 🪝 warnings (STYLE_GUIDE 3a). If an idea has no broad hook,
     move it down the bank.
+52. **Text inside the platforms' safe zone (owner, 17 Dec 2026, from a creator's retention tips).** On a phone, Instagram covers roughly the
+    bottom 300-400 px of a 1080x1920 reel with the username, Follow button, caption and audio row, YouTube with the title and channel row, and
+    both put a like/comment rail down the right edge. Short cuts keep every word clear of them: the verse band sits just above the captions
+    (y 1200-1350, `bandUI`, per reel `BAND_STYLE.y0`), the caption line at baseline 1450 (`chunkSub`, per reel `SUB_STYLE.bottom`), both at
+    most 860 px wide; hook card and faces stay where they were, so proof, caption and face read as one block. The band's reference line names
+    the text once and always carries the verse number (`bandRef`; `quote.band_ref` overrides). `reel_qa.py` checks faces against these zones.
+53. **Build-up music in short cuts (owner, 17 Dec 2026).** A short's one library track grows into the reveal instead of playing flat:
+    it starts soft and low-passed, rises (louder and brighter, as if instruments join) to the reveal line, takes a half-second breath just
+    before it, holds through the reveal shot, then settles for the payoff and the CTA (`build_audio.py`, SHORT=1). The peak is the last shot
+    after the hook marked `"reveal": true` (else the last story shot); `music_lib.py short` picks the track section whose own swell lands
+    there. script.json `short.build: false` turns it off, `{"peak": <shot id>}` picks the shot. No credits: library tracks only.

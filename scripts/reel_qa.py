@@ -14,8 +14,8 @@ import json, os, subprocess, sys
 import numpy as np
 
 FW, FH = 1080, 1920
-CAP = (1405, 1518)       # SHORT40 caption line (SUBY 1490, 76 px Montserrat)
-BAND = (1560, 1710)      # verse band (templates.js bandUI)
+CAP = (1365, 1478)       # SHORT40 caption line (baseline 1450, 76 px Montserrat; Dec 17 2026)
+BAND = (1220, 1350)      # verse band (templates.js bandUI, y0 1200; Dec 17 2026)
 HOOK = (170, 560)        # hook card lines (shots' cards at y 250 + 120 per line)
 
 def spans(ts, gap=0.3):

@@ -187,7 +187,7 @@ function ctaOverArt(ctx, u, p, sh, t, post, prev) {
 }
 
 // SHORT40 verse band (owner, Dec 3 2026: "too many verses on screen ... video full of characters"): the previous story shot keeps
-// playing behind, and for ~4 s a slim band near the bottom carries ONE Devanagari line + the reference. Full verse: description + pinned comment.
+// playing behind, and for ~4 s a slim band just above the captions (y 1200-1350; owner, Dec 17 2026: out of the platforms' caption zone) carries ONE Devanagari line + the reference. Full verse: description + pinned comment.
 function quoteBand(ctx, u, sh, t, post, Q) {
   const i = TL.shots.findIndex(x => x.id === sh.id); let prev = null;
   for (let k = i - 1; k >= 0; k--) { if (!TL.shots[k].quote && SHOTS[TL.shots[k].id]) { prev = TL.shots[k]; break; } }
@@ -197,13 +197,28 @@ function quoteBand(ctx, u, sh, t, post, Q) {
 }
 
 
+// the band's reference line: the text named once + the verse number (Dec 17 2026 fix: "source · first part of ref" printed
+// "THE SKANDA PURANA · SKANDA PURANA" with no verse number when the ref began with the text's name). Q.band_ref overrides.
+function bandRef(Q) {
+  if (Q.band_ref) return String(Q.band_ref).toUpperCase();
+  const src = String(Q.source || '').replace(/^THE\s+/i, '').trim().toUpperCase();
+  const words = src.split(/[^A-Z]+/).filter(w => w.length > 3 && !['PURANA', 'SRIMAD', 'SHRIMAD'].includes(w));   // the words that name the text
+  const parts = String(Q.ref || '').split(' · ').map(x => x.trim().toUpperCase()).filter(Boolean);
+  let k = parts.findIndex(x => /\d/.test(x)); if (k < 0) k = parts.length - 1;
+  let keep = parts.slice(0, k + 1);                                    // up to the part with the number ("· CRITICAL EDITION" dropped)
+  const w = words.find(w => keep.some(x => new RegExp('\\b' + w + '\\b').test(x)));
+  if (!w) keep.unshift(src);                                           // "BAL KAND · BEFORE DOHA 264" -> "RAMCHARITMANAS · BAL KAND · ..."
+  else if (!keep.some(x => x.includes(src))) keep = keep.map(x => x.replace(new RegExp('\\b' + w + '\\b'), src));   // "GITA 1.20" -> "BHAGAVAD GITA 1.20"
+  return keep.join(' · ');
+}
 // the SHORT40 verse band itself (one Devanagari line + the reference, ~4 s near the bottom); used by quoteBand and, in a short,
 // by main.js for any shot whose script carries a "quote" but draws its own scene
 function bandUI(u, sh, Q) { return c => {
     const a = Math.min(ease(u, 0.15, 0.45), 1 - ease(u, Math.min(sh.dur - 0.3, 4.4), Math.min(sh.dur, 4.8))); if (a <= 0) return;
-    const y0 = 1560, h = 150; c.save(); c.globalAlpha = a; const g = c.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, 'rgba(5,6,22,0.0)'); g.addColorStop(0.18, 'rgba(5,6,22,0.78)'); g.addColorStop(1, 'rgba(5,6,22,0.86)');
+    // owner, Dec 17 2026 (safe zone): the band sits above the captions, clear of Instagram's username/caption and YouTube's title (was y 1560)
+    const y0 = (typeof BAND_STYLE !== 'undefined' && BAND_STYLE.y0) || 1200, h = 150; c.save(); c.globalAlpha = a; const g = c.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, 'rgba(5,6,22,0.0)'); g.addColorStop(0.18, 'rgba(5,6,22,0.78)'); g.addColorStop(1, 'rgba(5,6,22,0.86)');
     c.fillStyle = g; c.fillRect(0, y0, W, h); c.fillStyle = rgba(C_GOLD, 0.8); c.fillRect(140, y0 + 26, W - 280, 2); c.restore();
-    textFit(c, (Q.band || Q.lines[0] || '').replace(/\s*[।॥|]+\s*$/, ''), 540, y0 + 84, { size: 50, font: 'Mukta', weight: 700, color: C_GOLD, alpha: a, stroke: 6, shadow: 16 }, 960);
-    text(c, (Q.source + ' · ' + Q.ref.split(' · ')[0]).toUpperCase(), 540, y0 + 128, { size: 26, font: 'Montserrat', weight: 800, color: C_IVORY, ls: 4, alpha: a, stroke: 4, shadow: 10 });
+    textFit(c, (Q.band || Q.lines[0] || '').replace(/\s*[।॥|]+\s*$/, ''), 540, y0 + 84, { size: 50, font: 'Mukta', weight: 700, color: C_GOLD, alpha: a, stroke: 6, shadow: 16 }, 860);   // clear of the like/comment rail
+    textFit(c, bandRef(Q), 540, y0 + 128, { size: 26, font: 'Montserrat', weight: 800, color: C_IVORY, ls: 4, alpha: a, stroke: 4, shadow: 10 }, 860);
   };
 }
