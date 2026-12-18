@@ -188,6 +188,7 @@ Each rule has a mechanism in the engine; keep both.
     after the hook marked `"reveal": true` (else the last story shot); `music_lib.py short` picks the track section whose own swell lands
     there. script.json `short.build: false` turns it off, `{"peak": <shot id>}` picks the shot. No credits: library tracks only.
 54. **Never tell the owner a reel is ready unless the app shows it in For you (owner, 18 Dec 2026: "why did you tell me to review ...
+55. **A preview must play before it goes to the app (owner, 18 Dec 2026: P03 "no voice in the starting").** The review copy (`_web.mp4`) had broken video packets and an undecodable sound track while the master was fine. `media.py` now writes the re-encode under a temp name and test-decodes every preview (ffmpeg, no errors, an audio stream present) and refuses to upload a damaged one. When the owner reports a playback problem, check the copy the APP serves (download it from Storage), not only the local master.
     this issue has happened 100 times").** For you lists only reels whose stage is `review`. Uploading the preview now sets `review`
     in code (`scripts/media.py`, read back and checked; it exits with an error if the stage did not change), so no separate step can be
     forgotten. Before any message that says "ready for review" / "in review", query the app (`reels.stage` for those codes) and name
