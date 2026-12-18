@@ -12,7 +12,12 @@ refuse_if_published(code, f"{kind} re-upload")   # published reels are frozen (o
 if kind == "preview" and os.path.getsize(path) > 50 * 1024 * 1024:   # long reels (~125 s+): the review copy is re-encoded to fit Storage
     import subprocess; web = path[:-4] + "_web.mp4"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", path, "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p",
-                    "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", web], check=True); print("preview over 50 MB: uploading", web); path = web
+                    "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", web + ".part.mp4"], check=True)
+    os.replace(web + ".part.mp4", web); print("preview over 50 MB: uploading", web); path = web   # written under a temp name: a killed/parallel run never leaves a half file
+if kind == "preview":   # owner (Dec 18 2026, P03 "no voice in the starting"): the review copy was corrupt; decode it fully before it goes to the app
+    import subprocess; _e = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "null", "-"], capture_output=True, text=True).stderr.strip()
+    _a = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip()
+    if _e or not _a: sys.exit(f"{code}: preview {path} is damaged ({'no audio stream' if not _a else _e.splitlines()[0]}): NOT uploaded; re-encode it from the master")
 size = os.path.getsize(path); sha = hashlib.sha256(open(path, "rb").read()).hexdigest()
 if size > 50 * 1024 * 1024: sys.exit("over 50 MB: use scripts/release.py for masters")
 ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"; key = f"{SID}/{code}/{os.path.basename(path)}"
