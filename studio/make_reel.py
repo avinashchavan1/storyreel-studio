@@ -47,6 +47,15 @@ def check(reel):
             if v != "narrator" and not sh.get("cite"): probs.append(f"shot {sh['id']}: dialogue without a verse citation ('cite')")
     est = chars / 14.5 + sum(sh.get("lead", 0.3) + sh.get("tail", 0.3) for sh in s["shots"]) + sum(sh.get("min", 0) for sh in s["shots"] if not sh.get("voice"))
     if not s.get("claims"): probs.append("no 'claims' list: every factual claim needs a reference")
+    # engagement (owner, Dec 19 2026): ONE spoken interaction prompt at the end, before FOLLOW/SUBSCRIBE; types take turns (series.json → experiments.engage_prompt)
+    eg = s.get("engage")
+    if eg is None: print("note: no 'engage' prompt (new reels: {\"prompt\": \"question|comment_word|debate|save|share|reply\", \"hi\": \"<spoken line>\", \"en\": \"<caption/pinned line>\"})")
+    else:
+        if eg.get("prompt") not in ("question", "comment_word", "debate", "save", "share", "reply"): probs.append(f"engage.prompt {eg.get('prompt')!r}: use question, comment_word, debate, save, share or reply")
+        if not eg.get("en"): probs.append("engage.en missing: the English line for the caption and the pinned comment")
+        cta_said = " ".join(u if isinstance(u, str) else u.get("say", "") for sh in s["shots"] if sh.get("cta") for u in (sh.get("units") or [sh.get("hi", "")]))
+        if eg.get("hi") and re.sub(r"\[[^\]]*\]\s*", "", eg["hi"]).strip() not in cta_said:
+            probs.append("engage.hi is not spoken in the CTA shot: put it in the last shot's units, before the FOLLOW line")
     ser_ = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(reel))), "series.json"), encoding="utf-8"))
     adr = ser_.get("address", {}); ok = set(adr.get("plain_name_ok", ["narrator"]))
     names = adr.get("protected_names", []); pre = adr.get("honorific_prefixes", [])   # series.json → address: e.g. ["राम"], ["श्री"]
@@ -183,7 +192,7 @@ def desk_row(reel, preview_id="", poster_id=""):
     refs = "\n".join(f"• {c['claim']} — {c['ref'].split(' — ')[0]}" for c in s.get("claims", []) if c.get("verified"))
     _tls = os.path.join(reel, "src", "timeline_short.json")   # SHORT40: the short cut is what gets posted when it exists
     tl = json.load(open(_tls if s.get("short") and os.path.exists(_tls) else os.path.join(reel, "src", "timeline.json"))); secs = round(tl["total"])
-    ask = s.get("comment_prompt", "")
+    ask = s.get("comment_prompt") or (s.get("engage") or {}).get("en", "")   # the reel's one interaction prompt also leads the pinned comment
     _vs = list(dict.fromkeys(r.strip() for c in s.get("claims", []) if c.get("verified") for r in c["ref"].split(" — ")[0].split(";")))[:8]
     pin = (f"{ask}\n\n" if ask else "") + (f"📜 Verses: {', '.join(_vs)}" if _vs else "") + f"\n{CHN['captions'].get('pin_more', 'Full story with every verse: see the description.')}"   # owner, Dec 3 2026: the pinned comment carries the citations                                                            # ends the caption with a question to drive comments
     # English is the main language for every written word (captions, titles, covers); the narration stays Hindi

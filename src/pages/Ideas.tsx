@@ -3,8 +3,8 @@ import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, Empty, ErrorNote, Spinner, fmtDate } from "../components/ui";
 import { supabase } from "../lib/supabase";
-import { useAddReel, useIdeaMutations, useIdeas, usePerfInsight, useReels, type Idea, type IdeaScore } from "../lib/api";
-import { SERIES_ID, W } from "../lib/channel";
+import { useAddReel, useIdeaMutations, useIdeas, usePerfInsight, useReels, type EngageScore, type Idea, type IdeaScore } from "../lib/api";
+import { SERIES_ID } from "../lib/channel";
 
 const tagsOf = (s: string) => [...new Set((s.match(/#[\p{L}\p{N}_-]+/gu) ?? []).map((t) => t.slice(1).toLowerCase()))];
 
@@ -20,7 +20,7 @@ export default function Ideas() {
   const inView = (i: Idea, v: View) => v === "picks" ? isPick(i) && i.status === "new" : v === "new" ? !isPick(i) && i.status === "new" : i.status === v;
   const box = useRef<HTMLTextAreaElement>(null);
   const rows = useMemo(() => { const r = (ideas.data ?? []).filter((i) => inView(i, view) && (!tag || i.tags.includes(tag)) && (!scr || i.scripture === scr));
-    return view === "picks" || view === "approved" ? [...r].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)) : r; }, [ideas.data, view, tag, scr]);   // eslint-disable-line react-hooks/exhaustive-deps
+    return view === "picks" || view === "approved" ? [...r].sort((a, b) => (b.priority ?? b.score ?? 0) - (a.priority ?? a.score ?? 0) || (b.score ?? 0) - (a.score ?? 0)) : r; }, [ideas.data, view, tag, scr]);   // eslint-disable-line react-hooks/exhaustive-deps
   const allTags = useMemo(() => view === "picks" ? [] : [...new Set((ideas.data ?? []).filter((i) => inView(i, view)).flatMap((i) => i.tags))].sort(), [ideas.data, view]);   // eslint-disable-line react-hooks/exhaustive-deps
   const scriptures = useMemo(() => [...new Set((ideas.data ?? []).filter((i) => inView(i, view) && i.scripture).map((i) => i.scripture as string))].sort(), [ideas.data, view]);   // eslint-disable-line react-hooks/exhaustive-deps
   const count = (v: View) => (ideas.data ?? []).filter((i) => inView(i, v)).length;
@@ -30,17 +30,17 @@ export default function Ideas() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div>
         <h1 className="font-display text-3xl font-extrabold tracking-wide">Ideas</h1>
-        <p className="mt-1 text-sm text-parchment/55">Claude's picks: story ideas from the scriptures, scored for how far they could travel. Tick <b>Make this</b> on the ones you want next. Your own notes: {W.idea}; add <code>#tags</code> to group them.</p>
+        <p className="mt-1 text-sm text-parchment/55">Claude's picks: story ideas from the scriptures, scored for how far they could travel. Each has a <b>virality</b> score and an <b>engage</b> score (will people comment, debate, share, save it?); the best of both go first. <b>Add your own story</b> below: Claude reads the text for it, scores it and adds it to the bank at the next session (or tells you why not). Add <code>#tags</code> to group your notes.</p>
       </div>
       <Card>
         <form onSubmit={(e) => { e.preventDefault(); save(); }} className="grid gap-2">
           <textarea ref={box} id="idea-body" value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={4000} aria-label="New idea"
             onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } }}
-            placeholder="e.g. Did the hero really do this? Check book 6, chapter 61 #hero #mythbuster"
+            placeholder="Add a story: e.g. Did Lord Shiva really drink the poison for the gods? Where is it in the Bhagavata? #shiva #mythbuster"
             className="w-full rounded-xl border border-white/10 bg-white/[.03] px-3 py-2.5 text-[15px] outline-none focus:border-gold " />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-parchment/55">{text.length > 0 ? `${text.length}/4000 · ` : ""}Ctrl/⌘ + Enter to save{tagsOf(text).length ? ` · tags: ${tagsOf(text).join(", ")}` : ""}</span>
-            <Button type="submit" variant="primary" disabled={add.isPending || !text.trim()}><Lightbulb size={15} /> {add.isPending ? "Saving…" : "Save idea"}</Button>
+            <Button type="submit" variant="primary" disabled={add.isPending || !text.trim()}><Lightbulb size={15} /> {add.isPending ? "Saving…" : "Add story"}</Button>
           </div>
           {add.error && <p className="text-sm text-vermilion">{(add.error as Error).message}</p>}
         </form>
@@ -53,7 +53,7 @@ export default function Ideas() {
         {(["picks", "approved", "new", "promoted", "dropped"] as const).map((s) => (
           <button key={s} role="tab" onClick={() => { setView(s); setTag(null); setScr(null); }} aria-selected={view === s}
             className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold ${view === s ? "bg-gold text-night-950" : "text-parchment/60 hover:text-parchment"}`}>
-            {s === "picks" ? "Claude's picks" : s === "approved" ? "Make next" : s === "new" ? "My notes" : s === "promoted" ? "In the plan" : "Dropped"} <span className="tabular opacity-70">{count(s)}</span>
+            {s === "picks" ? "Claude's picks" : s === "approved" ? "Make next" : s === "new" ? "My stories" : s === "promoted" ? "In the plan" : "Dropped"} <span className="tabular opacity-70">{count(s)}</span>
           </button>
         ))}
         </div>
@@ -94,6 +94,7 @@ function IdeaRow({ idea }: { idea: Idea }) {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-parchment/55">{fmtDate(idea.created_at)}{idea.created_by ? ` · ${idea.created_by.split("@")[0]}` : ""}
           {reel && <> · <Link to={`/reels/${reel.code}`} className="font-semibold text-gold-deep underline dark:text-gold">{reel.code} in the plan</Link></>}</span>
+        <Review idea={idea} />
         <span className="flex flex-wrap gap-1.5">
           {idea.status === "new" && <Button size="sm" variant="primary" disabled={addReel.isPending} onClick={promote}><ArrowUpRight size={14} /> Promote to plan</Button>}
           {idea.status === "new" && <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: idea.id, patch: { status: "dropped" } })}><X size={14} /> Drop</Button>}
@@ -115,15 +116,21 @@ function PickRow({ idea, rank }: { idea: Idea; rank: number }) {
   return (
     <li className="rounded-2xl bg-white/[.025] p-3.5 ring-1 ring-white/5 transition hover:ring-gold/30">
       <div className="flex items-start gap-3">
-        <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-lg font-extrabold tabular-nums ${tone}`} title="Virality score (0-100)">{sc}</div>
+        <div className="grid shrink-0 gap-1">
+          <div className={`grid h-12 w-12 place-items-center rounded-xl text-lg font-extrabold tabular-nums ${tone}`} title="Virality score (0-100)">{sc}</div>
+          {idea.engage != null && <div className="grid h-7 w-12 place-items-center rounded-lg bg-sky-600/80 text-xs font-extrabold tabular-nums text-white" title="Engage score (0-100): comments, debate, shares, saves">💬 {idea.engage}</div>}
+        </div>
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold uppercase tracking-wide text-parchment/55">{rank ? `#${rank} · ` : ""}{idea.scripture}{idea.ref ? ` · ${idea.ref}` : ""}</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-parchment/55">{rank ? `#${rank} · ` : ""}{idea.scripture}{idea.story_type ? ` · ${TYPE_LABEL[idea.story_type] ?? idea.story_type}` : ""}{idea.ref ? ` · ${idea.ref}` : ""}</div>
           <div className="text-[16px] font-bold leading-snug">{idea.title}</div>
           {idea.hook && <div className="mt-0.5 text-[15px] italic text-parchment/55">“{idea.hook}”</div>}
           {idea.why && <p className="mt-1 text-sm leading-relaxed">{idea.why}</p>}
           {idea.score_parts?.perf?.why && <PerfWhy pts={idea.score_parts.perf.pts} why={idea.score_parts.perf.why} />}
+          {idea.prompt?.en && <p className="mt-1 text-sm"><span className="font-semibold text-sky-400">{PROMPT_LABEL[idea.prompt.type] ?? "Prompt"}:</span> “{idea.prompt.en}”</p>}
           {idea.score_parts && <div className="mt-2 flex flex-wrap gap-1.5">{PARTS.filter(([k]) => idea.score_parts?.[k] !== undefined).map(([k, l]) => (
-            <span key={k} className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-semibold text-ink-soft dark:bg-white/10 dark:text-parchment/70">{l} {idea.score_parts?.[k]}/5</span>))}</div>}
+            <span key={k} className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-semibold text-ink-soft dark:bg-white/10 dark:text-parchment/70">{l} {idea.score_parts?.[k]}/5</span>))}
+            {ENGAGE.filter(([k]) => idea.engage_parts?.[k] !== undefined).map(([k, l]) => (
+            <span key={k} className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">{l} {idea.engage_parts?.[k]}/5</span>))}</div>}
         </div>
       </div>
       <div className="mt-2 flex flex-wrap justify-end gap-1.5">
@@ -170,4 +177,18 @@ function NextUp() {
         </li>))}</ul>}
     </Card>
   );
+}
+
+const ENGAGE: [keyof EngageScore, string][] = [["debate", "Debate"], ["share", "Share"], ["save", "Save"], ["comment", "Comment"]];
+const TYPE_LABEL: Record<string, string> = { myth_buster: "Myth-buster", little_known: "Little-known", festival: "Festival", character: "Character", two_texts: "Two texts", numbers: "Numbers", villain_side: "Villain's side", women: "Women of the texts" };
+const PROMPT_LABEL: Record<string, string> = { question: "Ask", comment_word: "Comment a word", debate: "Choose a side", save: "Save", share: "Send to", reply: "Reply reel" };
+
+// the owner's own story: Claude checks it at the next session start (scripts/idea_bank.py inbox → accept / drop)
+function Review({ idea }: { idea: Idea }) {
+  const ideas = useIdeas();
+  if (!idea.review) return null;
+  const bank = idea.bank_slug ? ideas.data?.find((i) => i.slug === idea.bank_slug) : undefined;
+  if (idea.review === "pending") return <span className="w-full text-xs font-semibold text-amber-500">⏳ Claude checks the text for this at the next session</span>;
+  if (idea.review === "accepted") return <span className="w-full text-xs font-semibold text-emerald-500">✓ Added to Claude's picks{bank ? `: ${bank.title} (score ${bank.score}${bank.engage != null ? `, engage ${bank.engage}` : ""})` : ""}{idea.review_note ? ` · ${idea.review_note}` : ""}</span>;
+  return <span className="w-full text-xs font-semibold text-vermilion">Claude couldn't make this: {idea.review_note ?? "no reason given"}</span>;
 }

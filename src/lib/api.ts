@@ -182,7 +182,13 @@ export interface IdeaScore { surprise?: number; fame?: number; emotion?: number;
   perf?: { pts: number; why: string } }   // scripts/idea_bank.py from the latest perf_insights ("Why this next")
 export interface Idea { id: string; body: string; tags: string[]; status: "new" | "approved" | "promoted" | "dropped"; reel_id: string | null; created_by: string | null; created_at: string; updated_at: string;
   // idea bank (Claude's picks): scripts/idea_bank.py fills these from studio/ideas/<scripture>.json
-  source?: "owner" | "claude"; slug?: string | null; scripture?: string | null; title?: string | null; hook?: string | null; ref?: string | null; score?: number | null; score_parts?: IdeaScore | null; why?: string | null; }
+  source?: "owner" | "claude"; slug?: string | null; scripture?: string | null; title?: string | null; hook?: string | null; ref?: string | null; score?: number | null; score_parts?: IdeaScore | null; why?: string | null;
+  // engagement (owner, Dec 19 2026): engage 0-100 from {debate, share, save, comment}; priority = 0.6 score + 0.4 engage
+  engage?: number | null; engage_parts?: EngageScore | null; priority?: number | null; story_type?: string | null; prompt?: IdeaPrompt | null;
+  // the owner's own story notes: Claude checks them at the next session start (idea_bank.py inbox → accept/drop)
+  review?: "pending" | "accepted" | "dropped" | null; review_note?: string | null; bank_slug?: string | null; }
+export interface EngageScore { debate?: number; share?: number; save?: number; comment?: number }
+export interface IdeaPrompt { type: "question" | "comment_word" | "debate" | "save" | "share" | "reply"; en?: string; hi?: string }
 export const useIdeas = () => useQuery({ queryKey: ["ideas"], queryFn: () => must<Idea[]>(supabase.from("ideas").select("*").order("created_at", { ascending: false })) });
 export function useIdeaMutations() {
   const qc = useQueryClient();
@@ -190,7 +196,7 @@ export function useIdeaMutations() {
   const add = useMutation({
     mutationFn: async (v: { body: string; tags: string[] }) => {
       const { data } = await supabase.auth.getUser();
-      await must(supabase.from("ideas").insert({ ...v, created_by: data.user?.email ?? null }).select("id"));
+      await must(supabase.from("ideas").insert({ ...v, review: "pending", created_by: data.user?.email ?? null }).select("id"));
     }, onSuccess: done });
   const update = useMutation({ mutationFn: async ({ id, patch }: { id: string; patch: Partial<Idea> }) => { await must(supabase.from("ideas").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id).select("id")); }, onSuccess: done });
   const remove = useMutation({ mutationFn: async (id: string) => { await must(supabase.from("ideas").delete().eq("id", id).select("id")); }, onSuccess: done });

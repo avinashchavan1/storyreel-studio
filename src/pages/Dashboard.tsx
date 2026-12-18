@@ -34,6 +34,7 @@ export default function Dashboard() {
       <AnalyticsHub reels={all} pubs={pubs.data ?? []} />
       <Results reels={all} pubs={pubs.data ?? []} />
       <SlokaTest reels={all} pubs={pubs.data ?? []} />
+      <Engagement reels={all} pubs={pubs.data ?? []} />
       <SlokaTest reels={all} pubs={pubs.data ?? []} exKey="short40" title="SHORT40 test: ≤ 40 s vs full length" fmtLabel={(f) => (f === "short40" ? "≤ 40 s short" : "Full length (60–120 s)")} marks={[5, 15]} />
 
       {conn.data && (conn.data.providers.instagram?.connected || conn.data.providers.youtube?.connected) && (
@@ -138,6 +139,59 @@ function SlokaTest({ reels, pubs, exKey = "sloka_position", title = "Śloka form
             {marks.map((m) => <td key={m} className="p-2 text-right">{r && at(r, st, m) != null ? `${at(r, st, m)}%` : "–"}</td>)}
           </tr>))}</tbody>
       </table></div>
+    </Card>
+  );
+}
+
+
+// Engagement (owner, Dec 19 2026): likes, comments, shares, saves per 1,000 views, per reel and per interaction prompt
+// (script.json "engage": {"prompt": "question|comment_word|debate|save|share|reply", ...}). Compare prompt types at 48 h.
+const PROMPT_NAME: Record<string, string> = { question: "Question at the end", comment_word: "Comment a word", debate: "Choose a side", save: "Save this", share: "Send to a friend", reply: "Reply to a comment", none: "No prompt (older reels)" };
+function Engagement({ reels, pubs }: { reels: Reel[]; pubs: Publication[] }) {
+  const KEYS = ["likes", "comments", "shares", "saves"] as const;
+  const rows = reels.map((r) => {
+    const ps = pubs.filter((p) => p.reel_id === r.id && p.state === "posted");
+    if (!ps.length) return null;
+    const sum = (k: string) => ps.reduce((a, p) => a + (Number((p.stats ?? {})[k]) || 0), 0);
+    const views = sum("views");
+    const prompt = ((r.script as unknown as { engage?: { prompt?: string } } | null)?.engage?.prompt) ?? "none";
+    return { r, views, prompt, n: Object.fromEntries(KEYS.map((k) => [k, sum(k)])) as Record<string, number> };
+  }).filter((x): x is NonNullable<typeof x> => !!x && x.views > 0);
+  if (!rows.length) return null;
+  const per1k = (n: number, v: number) => (v ? (n * 1000) / v : 0);
+  const rate = (x: { views: number; n: Record<string, number> }) => per1k(x.n.comments + x.n.shares + x.n.saves + x.n.likes, x.views);
+  const groups = Object.entries(rows.reduce<Record<string, { views: number; reels: number; n: Record<string, number> }>>((g, x) => {
+    const t = (g[x.prompt] ??= { views: 0, reels: 0, n: { likes: 0, comments: 0, shares: 0, saves: 0 } });
+    t.views += x.views; t.reels += 1; KEYS.forEach((k) => (t.n[k] += x.n[k])); return g; }, {})).sort((a, b) => rate(b[1]) - rate(a[1]));
+  const top = [...rows].sort((a, b) => rate(b) - rate(a)).slice(0, 10);
+  const f = (v: number) => (v >= 10 ? Math.round(v).toString() : v.toFixed(1));
+  const head = <tr><th className="p-2"></th><th className="p-2 text-right">Views</th>{KEYS.map((k) => <th key={k} className="p-2 text-right">{k} /1k</th>)}<th className="p-2 text-right">All /1k</th></tr>;
+  return (
+    <Card>
+      <SectionTitle>Engagement: what makes people interact</SectionTitle>
+      <p className="-mt-2 mb-3 text-sm text-ink-soft dark:text-parchment/60">Likes, comments, shares and saves per 1,000 views (Instagram + YouTube together). Each new reel ends with ONE prompt; the prompt types take turns, so after 48 h the best type shows at the top.</p>
+      <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
+        <thead className="text-left text-xs uppercase tracking-wider text-ink-soft dark:text-parchment/60">{head}</thead>
+        <tbody className="tabular">{groups.map(([p, g]) => (
+          <tr key={p} className="border-t border-parchment-deep dark:border-night-700">
+            <td className="p-2 font-semibold">{PROMPT_NAME[p] ?? p} <span className="text-xs font-normal text-ink-soft dark:text-parchment/60">· {g.reels} reel{g.reels > 1 ? "s" : ""}</span></td>
+            <td className="p-2 text-right">{g.views.toLocaleString()}</td>
+            {KEYS.map((k) => <td key={k} className="p-2 text-right">{f(per1k(g.n[k], g.views))}</td>)}
+            <td className="p-2 text-right font-bold">{f(rate(g))}</td>
+          </tr>))}</tbody>
+      </table></div>
+      <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold">Top 10 reels by interaction</summary>
+        <div className="overflow-x-auto"><table className="mt-2 w-full min-w-[560px] text-sm">
+          <thead className="text-left text-xs uppercase tracking-wider text-ink-soft dark:text-parchment/60">{head}</thead>
+          <tbody className="tabular">{top.map((x) => (
+            <tr key={x.r.id} className="border-t border-parchment-deep dark:border-night-700">
+              <td className="p-2"><Link to={`/reels/${x.r.code}`} className="font-semibold hover:underline"><span className="mr-1.5 font-mono text-xs">{x.r.code}</span>{x.r.title}</Link></td>
+              <td className="p-2 text-right">{x.views.toLocaleString()}</td>
+              {KEYS.map((k) => <td key={k} className="p-2 text-right">{f(per1k(x.n[k], x.views))}</td>)}
+              <td className="p-2 text-right font-bold">{f(rate(x))}</td>
+            </tr>))}</tbody>
+        </table></div>
+      </details>
     </Card>
   );
 }

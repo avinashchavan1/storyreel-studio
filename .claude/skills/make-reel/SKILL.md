@@ -34,6 +34,10 @@ S = `series/<series id>` (channel.json → series.id); R = `S/reels/<ID>`. Keep 
 - Narrator `units` with calm tags only; `unit_gap` between units; short shots get `"min"`. A one-word unit after a pause can get dropped: give it its own unit.
 - Also: `source`, `source_card`, `avoid`, `verify_note`, `caption`, `youtube_title`, `comment_prompt`, `hashtags`,
   `thumbnail{hook,stamp,line,badge,frame,art_shift}`, `score{engine,file,duration_s,gain,duck,prompt}`, optional `"follows": "<ID>"`.
+- ENGAGE (owner, Dec 19 2026): `"engage": {"prompt": "<type>", "hi": "<spoken line>", "en": "<caption + pinned line>"}`: ONE interaction prompt,
+  spoken in the CTA shot right before FOLLOW/SUBSCRIBE (≤ 3 s). Take the bank idea's prompt, or the next type in series.json →
+  experiments.engage_prompt.rotation (question, comment_word, debate, share, save; reply when a viewer's question became the reel).
+  Debate prompts stay fair and text-grounded; never mock a tradition. Save/share reels: give a reason to keep or send it (a list, the verse).
 - `python3 make_reel.py check R` must pass. Length: estimate × ~1.5 is closer to the real narrator pace; if the real total goes far past 120 s,
   propose splitting into two parts (`follows`), don't cut quotes or steps.
 
