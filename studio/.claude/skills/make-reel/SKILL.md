@@ -63,6 +63,7 @@ S = `series/<series id>` (channel.json → series.id); R = `S/reels/<ID>`. Keep 
 - `python3 make_reel.py sheet R`, `python3 make_reel.py desk R`; set `S/reels/stages.json → <ID>: "review"`.
 - From the repo root: `python3 scripts/sync.py`, `python3 scripts/media.py <ID> preview|thumbnail|citations|caption <file>`, `python3 scripts/masters.py <ID>`,
   `python3 scripts/audiopack.py push <ID>`, `python3 scripts/cast_media.py` if a character appeared or changed, `python3 scripts/status.py idle`.
+- FULL AUDIT before the owner hears about it (PLAYBOOK rule 56): `python3 scripts/audit_reel.py <ID> --demote` must PASS (the app's own preview decodes, voice from the first second, hook + FOLLOW heard), then your own checks: the hook stops a stranger in 1 s (famous figure + a belief everyone holds, plain words, never an obscure Sanskrit phrase), every book/verse ref read in the text, contact sheet + cover looked at. Fix everything first; the owner is the last check, never the first.
 - Commit + push. Send the owner the preview + cover with a short summary (claims checked, what to review).
 
 ## Changing an existing reel
