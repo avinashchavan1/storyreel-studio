@@ -9,6 +9,7 @@ the QA report has no blocker; cover, caption and citations are in the app; the s
 Claude's own reading (listed at the end of the report as the human checks)."""
 import difflib, json, os, re, subprocess, sys, tempfile, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import SUPA, STUDIO
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "studio", "engine", "py")); import localenv  # noqa: E402  ElevenLabs via the app's relay in the cloud
 H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected"), "Authorization": "Bearer " + os.environ.get("SUPABASE_SECRET", "proxy-injected")}
 code = sys.argv[1]; demote = "--demote" in sys.argv
 
@@ -38,7 +39,8 @@ else:
 words = []
 if os.path.exists(prev) and not fails:
     wav = os.path.join(tmp, "a.wav"); subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", prev, "-vn", "-ac", "1", "-ar", "16000", wav], check=True)
-    out = subprocess.run(["curl", "-s", "https://api.elevenlabs.io/v1/speech-to-text", "-H", "xi-api-key: proxy-injected", "-F", "model_id=scribe_v1",
+    _u, _h = localenv.eleven("/v1/speech-to-text")
+    out = subprocess.run(["curl", "-s", _u, *[x for k, v in _h.items() for x in ("-H", f"{k}: {v}")], "-F", "model_id=scribe_v1",
                           "-F", "language_code=hin", "-F", f"file=@{wav}"], capture_output=True, text=True).stdout
     try: stt = json.loads(out); words = [w for w in stt.get("words", []) if w.get("type") == "word"]
     except Exception: warns.append("transcription failed: lines not checked by ear")
