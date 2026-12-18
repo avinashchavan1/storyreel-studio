@@ -9,6 +9,7 @@ offers no Network secrets section). Usage: python3 scripts/deploy_vercel.py [--n
 import hashlib, json, os, subprocess, sys, time, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "studio", "engine", "py")); import localenv; localenv.load()   # on the Mac: VERCEL_TOKEN from .env.local
 API = "https://api.vercel.com"
 HDR = {"Authorization": "Bearer " + (os.environ.get("VERCEL_TOKEN") or "proxy-injected")}
 
