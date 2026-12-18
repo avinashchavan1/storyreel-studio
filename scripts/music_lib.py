@@ -21,6 +21,9 @@ Then run `make_reel.py audio <reel>` and render as usual."""
 import argparse, json, os, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from channel import SER, REELS, HF_MASTERS, SID
+try:  # keys off the cloud (.env.local; the ElevenLabs key saved in the app wins): studio/engine/py/localenv.py
+    sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "studio", "engine", "py")); import localenv  # noqa: E402,F401
+except Exception: pass
 os.environ.setdefault("HF_TOKEN", "hf_proxyinjected000000000000000000000")
 LIB = os.path.join(SER, "music"); MAN = os.path.join(LIB, "library.json"); CACHE = os.path.join(LIB, "files")
 
