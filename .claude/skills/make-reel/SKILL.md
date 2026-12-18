@@ -75,6 +75,7 @@ S = `series/<series id>` (channel.json → series.id); R = `S/reels/<ID>`. Keep 
   (marks it uploaded on Live studio; `status.py queued <ID>` for reels waiting their turn), `python3 scripts/status.py idle` when nothing is left.
 - ONE RENDER at a time (owner): never two renders at once; research, scripts, art, recording, checks and uploads can run alongside.
 - Commit + push. Send the owner the preview + cover with a short summary (claims checked, what to review).
+- BEFORE telling the owner anything is "in review": check the app shows it (reels.stage = review for that code; For you lists only those). The preview upload sets it; if it is not review, fix that first (PLAYBOOK rule 54).
 
 ## Changing an existing reel
 `python3 scripts/audiopack.py pull <ID>` → edit `src/` → `pick` + `audio` only if the script changed → render → cover → upload as above.

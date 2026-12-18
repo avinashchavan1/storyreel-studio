@@ -30,6 +30,14 @@ if kind in ("preview", "final", "poster", "thumbnail") and reel.get("stage") == 
     rest("PATCH", f"reels?id=eq.{reel['id']}", {"stage": "review", "reviewed": False, "reviewed_at": None}, "return=minimal")
     rest("POST", "activity", [{"actor": "claude", "action": "back_to_review", "detail": {"reel": code, "why": f"new {kind} uploaded after approval"}}], "return=minimal")
     print(f"{code}: was approved; the {kind} changed, so it is back in REVIEW")
+# owner (Dec 18 2026: "why did you tell me to review" when the reel was not in For you, again): uploading a PREVIEW is the hand-off,
+# so the reel goes to REVIEW here, in code, never as a separate step that can be forgotten; then it is read back and checked.
+_ORDER = ["idea", "researching", "scripted", "voiced", "rendered", "review", "approved", "published"]
+if kind == "preview" and reel.get("stage") in _ORDER and _ORDER.index(reel["stage"]) < _ORDER.index("review"):
+    rest("PATCH", f"reels?id=eq.{reel['id']}", {"stage": "review", "reviewed": False, "reviewed_at": None}, "return=minimal")
+    _now = rest("GET", f"reels?select=stage&id=eq.{reel['id']}")[0]["stage"]
+    if _now != "review": sys.exit(f"{code}: preview uploaded but the stage is still {_now}: it will NOT show in For you")
+    print(f"{code}: in REVIEW (shows in For you)")
 rest("DELETE", f"files?reel_id=eq.{reel['id']}&kind=eq.{kind}&store=eq.supabase&path=eq.{urllib.parse.quote(key)}", prefer="return=minimal")
 rest("POST", "files", [{"reel_id": reel["id"], "series_id": SID, "kind": kind, "store": "supabase", "path": key, "bytes": size, "spec": spec, "sha256": sha}], "return=minimal")
 # one preview / cover / poster per reel (owner, Dec 6 2026: old AI-video previews stayed beside the new ones): drop the older rows and their files
