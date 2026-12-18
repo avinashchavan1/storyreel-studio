@@ -36,3 +36,17 @@ def app_keys(root=ROOT):
 
 load()
 app_keys()
+
+
+def eleven(path, root=ROOT):
+    """(url, headers) for an ElevenLabs API call, e.g. eleven("/v1/music?output_format=mp3_44100_192").
+    With a real key in ELEVENLABS_API_KEY (Mac: .env.local or the app's saved key) it goes straight to api.elevenlabs.io.
+    In the cloud the proxy would swap in the environment's own key, so the call goes through the app's relay instead
+    (supabase/functions/eleven), which adds the key saved on Connections → Voices. ELEVEN_DIRECT=1 forces the direct call."""
+    key = os.environ.get("ELEVENLABS_API_KEY", "proxy-injected")
+    if (key and key != "proxy-injected") or os.environ.get("ELEVEN_DIRECT") == "1":
+        return f"https://api.elevenlabs.io{path}", {"xi-api-key": key}
+    try: url = json.load(open(os.path.join(root, "channel.json")))["infra"]["supabase_url"].rstrip("/")
+    except Exception: return f"https://api.elevenlabs.io{path}", {"xi-api-key": key}
+    sec = os.environ.get("SUPABASE_SECRET", "proxy-injected")
+    return f"{url}/functions/v1/eleven{path}", {"apikey": sec, "Authorization": "Bearer " + sec}

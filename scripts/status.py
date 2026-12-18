@@ -113,7 +113,7 @@ def voice_budget(force=False):
     for the Dashboard and Live studio. At most once every 5 minutes unless forced."""
     info = load_info(); vb = info.get("voice_budget") or {}
     if not force and vb.get("at") and time.time() - datetime.fromisoformat(vb["at"]).timestamp() < 300: return vb
-    rq = urllib.request.Request("https://api.elevenlabs.io/v1/user/subscription", headers={"xi-api-key": os.environ.get("ELEVENLABS_API_KEY", "proxy-injected")})
+    _u, _h = localenv.eleven("/v1/user/subscription"); rq = urllib.request.Request(_u, headers=_h)
     d = json.loads(urllib.request.urlopen(rq, timeout=20).read())
     vb = {"used": d.get("character_count"), "limit": d.get("character_limit"), "tier": d.get("tier"), "at": now(),
           "reset": datetime.fromtimestamp(d["next_character_count_reset_unix"], timezone.utc).isoformat() if d.get("next_character_count_reset_unix") else None}

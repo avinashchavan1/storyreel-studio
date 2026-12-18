@@ -194,3 +194,4 @@ Each rule has a mechanism in the engine; keep both.
     in code (`scripts/media.py`, read back and checked; it exits with an error if the stage did not change), so no separate step can be
     forgotten. Before any message that says "ready for review" / "in review", query the app (`reels.stage` for those codes) and name
     only the reels that are really in review; anything else is "uploading" or "rendering", said as such.
+57. **ElevenLabs goes through the app's relay in the cloud.** The cloud proxy swaps any xi-api-key for the environment's own secret, so the key the owner saves on Connections → Voices is used via `supabase/functions/eleven` (deploy: `bash scripts/deploy_functions.sh eleven`). Every ElevenLabs call builds its URL + headers with `localenv.eleven(path)`; a real ELEVENLABS_API_KEY (Mac) calls ElevenLabs directly.
