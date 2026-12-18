@@ -22,6 +22,9 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from channel import SUPA as BASE, SID
+try:  # keys off the cloud (.env.local; the ElevenLabs key saved in the app wins): studio/engine/py/localenv.py
+    sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "studio", "engine", "py")); import localenv  # noqa: E402,F401
+except Exception: pass
 H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected")}   # key injected by the environment proxy
 STEPS = ["Research the verses", "Write the script", "Record the voices", "Compose the music", "Draw the art and animation",
          "Render the preview", "Render the 4K and 1080p masters", "Cover, checks and upload"]

@@ -100,6 +100,14 @@ export default function Connections() {
         <SaveForm provider="telegram" fields={[["bot_token", "Telegram bot token"]]} />
         <TelegramTest />
       </Step>
+      <Step n={7} title="Voices (ElevenLabs)" done={!!p.elevenlabs?.connected} detail={p.elevenlabs?.name ? `Key saved · ${p.elevenlabs.name} (when saved)` : undefined}>
+        <p>Every voice in the reels. When the credits run out, paste a new key here: Claude's scripts on the Mac pick it up on the next recording.</p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>Open <A href="https://elevenlabs.io/app/developers/api-keys">ElevenLabs → Developers → API keys</A> → <b>Create API key</b>. Allow <b>Text to Speech</b>, <b>Music</b> and <b>User: read</b>.</li>
+          <li>Paste it below and Save. The studio checks it with ElevenLabs first.</li>
+        </ol>
+        <SaveForm provider="elevenlabs" fields={[["token", "ElevenLabs API key"]]} saved={!!p.elevenlabs?.connected} />
+      </Step>
       <p className="text-xs text-ink-soft dark:text-parchment/60">Tokens are stored only on the studio's server; this page never shows them again.</p>
     </section>
   );

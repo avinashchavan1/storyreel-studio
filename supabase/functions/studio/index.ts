@@ -67,43 +67,6 @@ async function applyYouTubeBrand(email: string): Promise<Step[]> {
     if (yti) await setIntegration("youtube", { ...yti, playlist_id: pl.id });
     return `${pl.id} · new uploads are added automatically`;
   });
-  // one playlist per category (profile.category_playlists); ids saved on the youtube integration so every new upload joins its
-  // category's playlist too; Shorts posted before the playlist existed are added here (each video once)
-  if (Array.isArray(p.category_playlists) && p.category_playlists.length) await run(`Category playlists (${p.category_playlists.length})`, async () => {
-    const yti = (await getIntegration("youtube")) ?? {};
-    const mine: any[] = [];
-    let page = "";
-    do { const r = await yt("GET", `${YT}/playlists?part=snippet&mine=true&maxResults=50${page ? `&pageToken=${page}` : ""}`); mine.push(...(r.items ?? [])); page = r.nextPageToken ?? ""; } while (page);
-    const ids: Record<string, string> = { ...(yti.category_playlists ?? {}) };
-    let made = 0;
-    // YouTube rate-limits bursts of writes ("Resource has been exhausted"): pause between writes, skip playlists that are already
-    // right, and save each id as soon as it exists so pressing the button again carries on where it stopped
-    const pause = () => new Promise((r) => setTimeout(r, 1500));
-    for (const c of p.category_playlists as { category: string; title: string; description: string }[]) {
-      let pl = mine.find((x) => x.id === ids[c.category]) ?? mine.find((x) => x.snippet?.title === c.title);
-      const snippet = { title: c.title, description: c.description, defaultLanguage: p.default_language };
-      if (pl) { if (pl.snippet?.title !== c.title || (pl.snippet?.description ?? "") !== c.description) { await yt("PUT", `${YT}/playlists?part=snippet`, JSON.stringify({ id: pl.id, snippet })); await pause(); } }
-      else { pl = await yt("POST", `${YT}/playlists?part=snippet,status`, JSON.stringify({ snippet, status: { privacyStatus: "public" } })); made++; await pause(); }
-      if (ids[c.category] !== pl.id) { ids[c.category] = pl.id; await setIntegration("youtube", { ...yti, category_playlists: ids }); }
-    }
-    // backfill: posted YouTube videos → their category's playlist
-    const { data: pubs } = await admin.from("publications").select("external_id, reels(script)").eq("platform", "youtube").eq("state", "posted").not("external_id", "is", null);
-    let added = 0;
-    const have: Record<string, Set<string>> = {};
-    for (const row of pubs ?? []) {
-      const cat = (row as any).reels?.script?.category; const plId = cat ? ids[cat] : null; const vid = (row as any).external_id;
-      if (!plId || !vid) continue;
-      if (!have[plId]) {
-        have[plId] = new Set(); let pg = "";
-        do { const r = await yt("GET", `${YT}/playlistItems?part=contentDetails&playlistId=${plId}&maxResults=50${pg ? `&pageToken=${pg}` : ""}`); for (const it of r.items ?? []) have[plId].add(it.contentDetails?.videoId); pg = r.nextPageToken ?? ""; } while (pg);
-      }
-      if (have[plId].has(vid)) continue;
-      await yt("POST", `${YT}/playlistItems?part=snippet`, JSON.stringify({ snippet: { playlistId: plId, resourceId: { kind: "youtube#video", videoId: vid } } }));
-      have[plId].add(vid); added++;
-      await new Promise((r) => setTimeout(r, 1500));
-    }
-    return `${Object.keys(ids).length} playlists (${made} new) · ${added} posted Shorts filed · new uploads join their category automatically`;
-  });
   await admin.from("channels").update({ applied: { at: new Date().toISOString(), by: email, steps } }).eq("platform", "youtube");
   await admin.from("activity").insert({ actor: email, action: "youtube: brand applied", detail: { ok: steps.filter((s) => s.ok).length, of: steps.length } });
   return steps;
@@ -151,6 +114,7 @@ const SIMPLE: Record<string, string[]> = {
   telegram: ["bot_token"],                   // Telegram alerts: a bot from @BotFather
   google_app: ["client_id", "client_secret"],// Google Cloud OAuth client (Web)
   meta_app: ["app_id", "app_secret", "config_id"], // Meta app (App settings → Basic) + Unified-login configuration ID
+  elevenlabs: ["token"],                     // ElevenLabs API key: every voice; the Mac scripts read it from here (studio/engine/py/localenv.py)
 };
 
 Deno.serve(async (req) => {
@@ -194,6 +158,12 @@ Deno.serve(async (req) => {
           if (!r.ok) return json({ error: `Hugging Face refused this token (${r.status}).` }, 400);
           values.login = (await r.json()).name;
         }
+        if (body.provider === "elevenlabs") {
+          const r = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": values.token } });
+          if (!r.ok) return json({ error: `ElevenLabs refused this key (${r.status}). Copy it again from ElevenLabs → Developers → API keys (it needs Text to Speech + User read).` }, 400);
+          const sub = await r.json();
+          values.login = `${sub.tier ?? "plan"} · ${Math.max(0, (sub.character_limit ?? 0) - (sub.character_count ?? 0)).toLocaleString("en-IN")} characters left`;
+        }
         await setIntegration(body.provider, values, true);
         await admin.from("activity").insert({ actor: email, action: `connected ${body.provider}` });
         return json({ ok: true });
@@ -211,6 +181,19 @@ Deno.serve(async (req) => {
       case "facebook_page": {      // find (or re-find) the Facebook Page from the Instagram/Meta login
         try { const pg = await facebookPage(true); await admin.from("activity").insert({ actor: email, action: "connected facebook page", detail: { page: pg.page_name } }); return json({ ok: true, page: pg.page_name }); }
         catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 400); }
+      }
+      case "voice_budget": {         // the refresh button by the ElevenLabs bar: ask ElevenLabs now with the key saved on Connections
+        const key = (await getIntegration("elevenlabs"))?.token;
+        if (!key) return json({ error: "Save your ElevenLabs key on Connections → Voices first." }, 400);
+        const r = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": key } });
+        if (!r.ok) return json({ error: `ElevenLabs refused the saved key (${r.status}). Save a new one on Connections → Voices.` }, 400);
+        const d = await r.json();
+        const vb = { used: d.character_count, limit: d.character_limit, tier: d.tier ?? null, at: new Date().toISOString(),
+          reset: d.next_character_count_reset_unix ? new Date(d.next_character_count_reset_unix * 1000).toISOString() : null };
+        const { data: ws } = await admin.from("work_status").select("info").eq("lane", "main").maybeSingle();
+        const { error } = await admin.from("work_status").update({ info: { ...((ws?.info as Record<string, unknown>) ?? {}), voice_budget: vb } }).eq("lane", "main");
+        if (error) return json({ error: error.message }, 500);
+        return json({ ok: true, voice_budget: vb });
       }
       case "disconnect": {
         await admin.from("integrations").delete().eq("provider", body.provider);
