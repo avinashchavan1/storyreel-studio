@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
       const jobId = new URL(req.url).searchParams.get("job_id") ?? "";
       const job = await loadJob(req, jobId);
       if (!job) return json({ error: "invalid or expired job token" }, 401);
-      const { data: reel } = await admin.from("reels").select("id,code,title,captions,hashtags,hook_en,kind,script").eq("id", job.reel_id).single();
+      const { data: reel } = await admin.from("reels").select("id,code,title,captions,hashtags,hook_en,kind").eq("id", job.reel_id).single();
       const kind = job.platform === "youtube" ? "master_youtube" : "master_instagram";
       const { data: master } = await admin.from("files").select("url,bytes,path").eq("reel_id", job.reel_id).eq("kind", kind).single();
       const hf = await getIntegration("huggingface");
@@ -45,8 +45,7 @@ Deno.serve(async (req) => {
       if (thumb?.path) out.cover_url = (await admin.storage.from("reel-media").createSignedUrl(thumb.path, 3 * 3600)).data?.signedUrl ?? null;
       if (job.platform === "youtube") {
         out.youtube = { access_token: await youtubeAccessToken(), title: caps.youtube_title || (reel!.kind === "longform" ? reel!.title : `${reel!.title} #Shorts`), description: caps.youtube_description || caps.instagram || "",
-          tags: (reel!.hashtags ?? []).map((t: string) => t.replace(/^#/, "")), playlist_id: (await getIntegration("youtube"))?.playlist_id ?? null,
-          category_playlist_id: ((await getIntegration("youtube"))?.category_playlists ?? {})[(reel!.script as any)?.category ?? ""] ?? null };
+          tags: (reel!.hashtags ?? []).map((t: string) => t.replace(/^#/, "")), playlist_id: (await getIntegration("youtube"))?.playlist_id ?? null };
       } else if (job.platform === "facebook") {
         const pg = await facebookPage();
         out.facebook = { page_id: pg.page_id, page_name: pg.page_name, access_token: pg.token, api_base: FB_GRAPH, title: caps.youtube_title || reel!.title, description: caps.facebook || caps.instagram || "" };
@@ -71,7 +70,7 @@ Deno.serve(async (req) => {
         patch.status = b.status; patch.finished_at = new Date().toISOString(); patch.token_hash = null;   // token is single-use
         const pub: Record<string, unknown> = { reel_id: job.reel_id, platform: job.platform, state: b.status === "done" ? "posted" : "failed" };
         if (b.status === "done") { pub.post_url = b.result_url ?? null; pub.posted_at = new Date().toISOString(); pub.external_id = b.external_id ?? null; pub.last_error = null; }
-        else pub.last_error = String(b.log ?? "The publisher failed without a message").replace(/^FAILED:\s*/, "").slice(0, 600);   // shown on the reel page, For You and Stats (a failure reason was only in the run log)
+        else pub.last_error = String(b.log ?? "The publisher failed without a message").replace(/^FAILED:\s*/, "").slice(0, 600);   // shown on the reel page, For You and Stats (M02, Dec 9: the reason was only in the run log)
         await admin.from("publications").upsert(pub, { onConflict: "reel_id,platform" });
         await admin.from("activity").insert({ actor: "publisher", reel_id: job.reel_id, action: `${job.platform}: ${b.status === "done" ? "posted" : "posting failed"}`, detail: { url: b.result_url ?? null } });
         // "published" is set by the database trigger publications_mark_published once Instagram AND YouTube are posted

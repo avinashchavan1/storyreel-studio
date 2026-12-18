@@ -48,14 +48,19 @@ retellings, we never mock the tradition or the people who believe them.
 | n-1 | **The reveal / payoff** | 4–6 s | Three short stamps ("कोई रेखा नहीं। कोई मंत्र नहीं। बस, एक प्रार्थना।") plus one big visual moment. |
 | n | **End card** | 3.5–4.5 s | Series title, tagline and FOLLOW. CTA: "ऐसी और अनसुनी कहानियों के लिए, फ़ॉलो करें।" |
 
-### 3a. Hooks (PLAYBOOK rule 51)
-1. **State the claim, don't ask it.** "<Famous figure> was not <what everyone believes>." beats "Did … really …?". The question can follow in the
-   next line. A list claim works too: "3 things <source> never said about <famous figure>."
-2. **Broaden first, then get specific.** Line 1 names a figure almost everyone in the audience knows and a belief, phrase, festival or picture almost
-   everyone has heard; the narrow detail comes after 3 s. Write it in script.json `"hook_broad"` (who + the belief). No broad version → move the idea down.
-3. **Promise, then prove:** show the proof on screen (verse band, quote card) on the key beat and say what it means.
-4. Short: ~6-12 spoken words; card 5 words or fewer. Accuracy and respect rules still win.
-`make_reel.py check` prints 🪝 lines when a hook breaks 1, 2 or 4 (a warning).
+### 3a. Hooks (owner, Dec 17 2026: Instagram Hook Guide + our own views)
+Our first 30 reels, Instagram views: flat claims led ("Kansa was not Mata Devaki's own brother." 1,915; "Karna was not born
+from Mata Kunti's ear." 1,886) while "Did … really …?" questions ranged from 1,767 down to 269. Hooks that needed the story already
+known (Sugriva's year at the cave 177, seven trees 686, the spear at Lakshmana 774) got 2-10x fewer views.
+1. **State the claim, don't ask it.** "Sudama's name is not in the Bhagavata." not "Was Sudama really his name?". The question can follow in
+   the next line ("then where did it come from?"). A list claim is fine too: "3 things Valmiki never said about Hanuman ji."
+2. **Broaden first, then get specific** (the guide's broadening step). Line 1 names a figure almost every Indian knows (Shri Rama, Hanuman ji,
+   Lord Krishna, Karna, Ravana, Maa Durga, Lord Shiva…) and a belief, phrase, festival or picture almost everyone has heard. The narrow detail
+   (which sarga, which minor character) comes after 3 s. Write it down in script.json `"hook_broad"`: who + the belief everyone holds.
+   If no broad version exists, move the idea down the bank.
+3. **Promise, then prove** (the guide's demonstration hooks): the verse band on screen is the proof; show it on the key beat, say what it means.
+4. Short: ~6-12 spoken words; card 5 words or fewer. Respect and accuracy rules still win: never mock the popular telling, no claim the text can't carry.
+`make_reel.py check` prints 🪝 lines when a hook breaks 1, 2 or 4 (a warning; posted reels keep their hooks). Compare on the Dashboard after 48 h.
 
 **Writing:**
 - **Language:** Hinglish/Hindi in Devanagari, simple spoken Hindi; avoid Sanskritised Hindi unless it is quoted.
