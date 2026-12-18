@@ -74,6 +74,7 @@ S = `series/<series id>` (channel.json → series.id); R = `S/reels/<ID>`. Keep 
   `python3 scripts/audiopack.py push <ID>`, `python3 scripts/cast_media.py` if a character appeared or changed, `python3 scripts/status.py done <ID>`; anything the owner must do (approve, re-approve, pick a look) → `python3 scripts/status.py ask "..." --reel <ID> --pri 1` (their For you page)
   (marks it uploaded on Live studio; `status.py queued <ID>` for reels waiting their turn), `python3 scripts/status.py idle` when nothing is left.
 - ONE RENDER at a time (owner): never two renders at once; research, scripts, art, recording, checks and uploads can run alongside.
+- FULL AUDIT before the owner hears about it (PLAYBOOK rule 56): `python3 scripts/audit_reel.py <ID> --demote` must PASS (the app's own preview decodes, voice from the first second, hook + FOLLOW heard), then your own checks: the hook stops a stranger in 1 s (famous figure + a belief everyone holds, plain words, never an obscure Sanskrit phrase), every book/verse ref read in the text, contact sheet + cover looked at. Fix everything first; the owner is the last check, never the first.
 - Commit + push. Send the owner the preview + cover with a short summary (claims checked, what to review).
 - BEFORE telling the owner anything is "in review": check the app shows it (reels.stage = review for that code; For you lists only those). The preview upload sets it; if it is not review, fix that first (PLAYBOOK rule 54).
 
