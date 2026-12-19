@@ -59,6 +59,12 @@ known (Sugriva's year at the cave 177, seven trees 686, the spear at Lakshmana 7
    (which sarga, which minor character) comes after 3 s. Write it down in script.json `"hook_broad"`: who + the belief everyone holds.
    If no broad version exists, move the idea down the bank.
 3. **Promise, then prove** (the guide's demonstration hooks): the verse band on screen is the proof; show it on the key beat, say what it means.
+5. **DEFAULT SHAPE: "even X did the opposite" + a stake line (owner, Dec 18 2026, liked M15's hook; use it on every new script).**
+   Line 1 turns the figure's best-known quality against them, as a flat claim: "धर्मराज युधिष्ठिर ने भी, एक बार झूठ बोला था!"
+   (the man famous for truth lied). Line 2 raises the stakes with a concrete, strange consequence the story will pay off, without
+   explaining it: "और धरती ने, उसी पल गवाही दी।". Card = the figure + the turn ("YUDHISHTHIRA / LIED ONCE"). When no quality can be turned
+   (e.g. a myth about a birth or a name), keep the flat claim of rule 1 and still add the stake line. Never a Sanskrit phrase as the hook:
+   viewers who don't know it scroll at 1 s (M15's first hook, "naro va kunjaro va", was dropped for this).
 4. Short: ~6-12 spoken words; card 5 words or fewer. Respect and accuracy rules still win: never mock the popular telling, no claim the text can't carry.
 `make_reel.py check` prints 🪝 lines when a hook breaks 1, 2 or 4 (a warning; posted reels keep their hooks). Compare on the Dashboard after 48 h.
 
