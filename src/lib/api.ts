@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MEDIA_BUCKET, supabase } from "./supabase";
-import { SERIES_ID } from "./channel";
 import type { Activity, Channel, Character, Claim, Doc, FileRow, Location, Publication, Reel, Series, Stage } from "./types";
 
 async function must<T>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
@@ -178,15 +177,16 @@ export function useSaveCaptions() {
 }
 
 // ---------- ideas inbox ----------
-export interface IdeaScore { surprise?: number; fame?: number; emotion?: number; festival?: number; proof?: number; fit?: number;
-  perf?: { pts: number; why: string } }   // scripts/idea_bank.py from the latest perf_insights ("Why this next")
+export interface IdeaScore { surprise?: number; fame?: number; emotion?: number; festival?: number; proof?: number; fit?: number }
 export interface Idea { id: string; body: string; tags: string[]; status: "new" | "approved" | "promoted" | "dropped"; reel_id: string | null; created_by: string | null; created_at: string; updated_at: string;
   // idea bank (Claude's picks): scripts/idea_bank.py fills these from studio/ideas/<scripture>.json
   source?: "owner" | "claude"; slug?: string | null; scripture?: string | null; title?: string | null; hook?: string | null; ref?: string | null; score?: number | null; score_parts?: IdeaScore | null; why?: string | null;
   // engagement (owner, Dec 19 2026): engage 0-100 from {debate, share, save, comment}; priority = 0.6 score + 0.4 engage
   engage?: number | null; engage_parts?: EngageScore | null; priority?: number | null; story_type?: string | null; prompt?: IdeaPrompt | null;
   // the owner's own story notes: Claude checks them at the next session start (idea_bank.py inbox → accept/drop)
-  review?: "pending" | "accepted" | "dropped" | null; review_note?: string | null; bank_slug?: string | null; }
+  review?: "pending" | "accepted" | "dropped" | null; review_note?: string | null; bank_slug?: string | null;
+  // Reject (owner, Dec 20 2026): status "dropped" + an optional reason; the row stays, idea_bank.py never brings the story back
+  reject_reason?: string | null; rejected_at?: string | null; }
 export interface EngageScore { debate?: number; share?: number; save?: number; comment?: number }
 export interface IdeaPrompt { type: "question" | "comment_word" | "debate" | "save" | "share" | "reply"; en?: string; hi?: string }
 export const useIdeas = () => useQuery({ queryKey: ["ideas"], queryFn: () => must<Idea[]>(supabase.from("ideas").select("*").order("created_at", { ascending: false })) });
@@ -202,29 +202,6 @@ export function useIdeaMutations() {
   const remove = useMutation({ mutationFn: async (id: string) => { await must(supabase.from("ideas").delete().eq("id", id).select("id")); }, onSuccess: done });
   return { add, update, remove };
 }
-
-// ---------- performance → ideas (scripts/perf_ideas.py writes one row per run; Stats "What works", Ideas "Why this next") ----------
-export interface PerfBucket { key: string; n: number; of: "reels" | "posts"; idx: number; er: number; retention: number | null; verdict: "working" | "not working" | "average" | "too few"; reels: string[] }
-export interface PerfBoost { pts: number; n: number; idx: number | null; why: string }
-export interface PerfNext { code: string; title: string; category: string | null; stage: string; pts: number; why: string }
-export interface PerfSummary {
-  at: string; reels: number; posts: number; min_n: number; headline: string[]; suggest: string[]; length_corr: number | null; time_trend?: number | null;
-  by: { category: PerfBucket[]; style: PerfBucket[]; hook_type: PerfBucket[]; length: PerfBucket[]; slot: Record<string, PerfBucket[]>; weekday: PerfBucket[] };
-  boost: { category: Record<string, PerfBoost>; style: Record<string, PerfBoost>; min_n: number; vox_categories: string[] };
-  next: PerfNext[]; platforms: Record<string, { posts: number; median_v48: number; total_views: number; er: number | null }>; skipped: Record<string, string>;
-}
-export interface PerfRow { code: string; title: string; category: string; style: string; hook: string; hook_type: string; length_s: number | null; idx: number;
-  views: Record<string, number>; pidx?: Record<string, number>; retention: number | null; avg_view_s?: number | null; likes?: number; comments_real?: number; shares?: number; saves?: number; contrast?: number | null; posted: string }
-export interface PerfDeep { breakouts: Record<string, { code: string; title: string; x: number; views: number | null }[]>; engagement: { likes: number; comments_real: number; shares: number; saves: number };
-  hook_excl_launch: { key: string; n: number; idx: number }[]; contrast: { n: number; corr: number | null } | null; notes: string[] }
-export interface PerfInsight { id: string; series_id: string | null; created_at: string; summary: PerfSummary & { rows?: PerfRow[]; deep?: PerfDeep; framework_md?: string | null }; notes: string | null }
-// every analysis run (Analysis page): a light list, then the full run on demand
-export const usePerfRuns = () => useQuery({ queryKey: ["perf_runs"], staleTime: 300e3,
-  queryFn: () => must<{ id: string; created_at: string; reels: number | null; posts: number | null }[]>(supabase.from("perf_insights").select("id,created_at,reels:summary->reels,posts:summary->posts").eq("series_id", SERIES_ID).order("created_at", { ascending: false }).limit(60)) });
-export const usePerfRun = (id: string | null | undefined) => useQuery({ queryKey: ["perf_run", id], enabled: !!id, staleTime: 3600e3,
-  queryFn: () => must<PerfInsight[]>(supabase.from("perf_insights").select("*").eq("id", id!)).then((r) => r[0] ?? null) });
-export const usePerfInsight = () => useQuery({ queryKey: ["perf_insights"], staleTime: 300e3,
-  queryFn: () => must<PerfInsight[]>(supabase.from("perf_insights").select("*").eq("series_id", SERIES_ID).order("created_at", { ascending: false }).limit(1)).then((r) => r[0] ?? null) });
 
 // live "what Claude is doing" status (scripts/status.py writes it; the bar on every page reads it)
 export interface WorkPhase { name: string; state: "done" | "running" | "todo"; pct?: number }

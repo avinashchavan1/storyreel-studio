@@ -10,6 +10,8 @@
    python3 scripts/idea_bank.py link <slug> <REEL>  a reel was made from bank idea <slug>: writes "reel" into the bank file + marks it made
    python3 scripts/idea_bank.py made            mark every made idea (bank "reel" field, or script.json "idea": "<slug>") as made in the app;
                                                  push / approved / top run this first, so a made idea never shows as a pick again
+   python3 scripts/idea_bank.py rejected        what the owner rejected (+ why): read it BEFORE adding ideas; push/check refuse the same story again,
+                                                 from any scripture (same slug, same "story" key, or a close title/ref match)
    python3 scripts/idea_bank.py check           lint the bank (scores, types, prompts, duplicate slugs) without pushing
 Bank file: studio/ideas/<scripture slug>.json = {"scripture": "Mahabharata", "source": "...", "ideas": [
   {"slug": "mbh-karna-...", "title": "...", "hook": "...", "ref": "1.104", "why": "...", "type": "myth_buster",
@@ -40,14 +42,37 @@ def bank():
         if "ideas" not in d: continue          # e.g. needs-source.json has "leads", not ideas
         for i in d["ideas"]: yield d["scripture"], i, os.path.basename(f)
 
+STOP = set("the a an of and or in on to is was not his her who what why how did does from for with by at as it be did never only also were their them than then this that".split())
+def words(s): return {w for w in re.findall(r"[a-z0-9]+", (s or "").lower().replace("'s", "")) if len(w) > 2 and w not in STOP}
+def norm_ref(s): return re.sub(r"[^a-z0-9.]", "", (s or "").lower().split(";")[0].split("(")[0])
+def rejected_rows():
+    try: return rest("GET", "ideas?select=slug,title,hook,ref,scripture,reject_reason,body&status=eq.dropped", prefer="return=representation") or []
+    except Exception as e: print(f"(could not read rejected ideas: {e})"); return []
+def like_rejected(i, rej):
+    """The bank idea tells a story the owner rejected (any scripture): same story key, same ref, or most title words shared."""
+    a = words(i.get("title")) | words(i.get("hook"))
+    for r in rej:
+        if r.get("slug") == i["slug"]: continue           # the rejected idea itself stays in the bank file; push keeps it rejected
+        if i.get("story") and i["story"] == (r.get("story") or rejected_story.get(r.get("slug"))): return r
+        if i.get("ref") and norm_ref(i["ref"]) and norm_ref(i["ref"]) == norm_ref(r.get("ref")): return r
+        b = words(r.get("title") or r.get("body")) | words(r.get("hook"))
+        if a and b and len(a & b) / min(len(a), len(b)) >= 0.6: return r
+    return None
+rejected_story = {}
+
 def lint():
     seen, bad = set(), []
+    rej = rejected_rows(); rslugs = {r["slug"] for r in rej if r.get("slug")}
+    rejected_story.update({i["slug"]: i.get("story") for _, i, _ in bank() if i["slug"] in rslugs and i.get("story")})
     for scr, i, f in bank():
         s = i.get("slug", "?")
         if s in seen: bad.append(f"{f}: duplicate slug {s}")
         seen.add(s)
         for k in ("title", "hook", "ref"):
             if not i.get(k): bad.append(f"{f}: {s} has no {k}")
+        if s not in rslugs and (r := like_rejected(i, rej)):
+            bad.append(f"{f}: {s} looks like the rejected idea {r.get('slug') or 'owner note'} \"{r.get('title') or (r.get('body') or '')[:60]}\""
+                       + (f" (owner: {r['reject_reason']})" if r.get("reject_reason") else "") + ": remove it (owner rejected this story)")
         if i.get("type") and i["type"] not in TYPES: bad.append(f"{f}: {s} type {i['type']!r} not in {sorted(TYPES)}")
         if i.get("prompt") and i["prompt"].get("type") not in PROMPTS: bad.append(f"{f}: {s} prompt type not in {sorted(PROMPTS)}")
         for k, v in {**i.get("parts", {}), **(i.get("engage") or {})}.items():
@@ -106,6 +131,11 @@ if cmd in ("push", "check"):
     if auto: rest("PATCH", "ideas?source=eq.claude&status=eq.new", {"status": "approved"})
     print(f"pushed {len(rows)} ideas" + (" (all approved: channel.json → ideas.auto_approve)" if auto else ""))
     made()
+elif cmd == "rejected":
+    rows = rejected_rows()
+    if not rows: print("nothing rejected"); sys.exit()
+    for r in rows: print(f"✗ {r.get('scripture') or 'owner note':<16} {r.get('title') or (r.get('body') or '')[:70]}  [{r.get('ref') or ''}]"
+                         + (f"  why: {r['reject_reason']}" if r.get("reject_reason") else "") + (f"  ({r['slug']})" if r.get("slug") else ""))
 elif cmd == "made": print(f"{made()} ideas newly marked made")
 elif cmd == "link" and len(sys.argv) >= 4:
     print(f"{sys.argv[2]} → {sys.argv[3]} in {os.path.basename(link(sys.argv[2], sys.argv[3]))}"); made()
