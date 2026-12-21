@@ -170,10 +170,10 @@ const editorial = {
     .word{font:700 158px/.92 Play;letter-spacing:-.035em;margin-top:2px}
     .word em,.h em{font-family:PlayI;font-style:normal;font-weight:400}
     .h{font:700 54px/1.1 Play;letter-spacing:-.01em}
-    .sub{font:600 44px/1.18 Mont;letter-spacing:-.015em;margin-top:26px;text-shadow:0 2px 14px #0007}
+    .sub{font:700 52px/1.14 Mont;letter-spacing:-.015em;margin-top:26px;text-shadow:0 2px 14px #0007}
     .sub b,.p b{font-weight:800}
-    .p{font:500 34px/1.3 Mont;margin-top:22px;letter-spacing:-.01em;text-shadow:0 2px 12px #0006}
-    .box{display:inline-block;background:#fff;color:#111;font:600 34px/1.28 Mont;padding:22px 30px;letter-spacing:-.01em}
+    .p{font:500 40px/1.28 Mont;margin-top:22px;letter-spacing:-.01em;text-shadow:0 2px 12px #0006}
+    .box{display:inline-block;background:#fff;color:#111;font:600 40px/1.25 Mont;padding:24px 32px;letter-spacing:-.01em}
     .box b{font-weight:800}
     .box.dark{background:#111;color:#fff}
     .circ{display:flex;gap:26px;margin-top:40px}
@@ -181,7 +181,7 @@ const editorial = {
     .circ div b{font:800 36px/1.08 Mont;margin-top:6px}
     .deva{font:700 50px/1.45 Mukta}
     .ref{font:700 22px Mont;letter-spacing:.24em;text-transform:uppercase;opacity:.85;text-shadow:0 2px 10px #0008}
-    .en{font:400 44px/1.25 PlayI;margin-top:18px;text-shadow:0 2px 12px #0008}
+    .en{font:400 50px/1.22 PlayI;margin-top:18px;text-shadow:0 2px 12px #0008}
     .swipe{position:absolute;right:72px;bottom:72px;background:#fff;color:#111;font:800 28px Mont;padding:16px 32px;border-radius:40px}
     .hdl{position:absolute;left:72px;bottom:84px;font:700 24px Mont;opacity:.9}
     .big{font:800 190px/.9 Mont;letter-spacing:-.04em;color:#ff5a1f;text-shadow:0 6px 30px #0008}`,
