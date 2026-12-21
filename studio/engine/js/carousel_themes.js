@@ -189,6 +189,7 @@ const editorial = {
     return `<img class="bg" src="${c.pic(s.bg)}" style="width:100%;height:100%;object-fit:cover;object-position:${pos};transform:scale(${s.bg_zoom || 1});transform-origin:${pos};filter:${s.bg_filter || 'saturate(1.08) contrast(1.04)'}">`; },
   wash: (s) => { const m = s.mood || 'night', [a, b] = MOODS[m] || MOODS.night, cut = s.wash ?? 52;
     return m === 'cream' ? `<div class="wash" style="background:${a}"></div>`
+      : !s.bg ? `<div class="wash" style="background:linear-gradient(165deg,${b} 0%,${a} 62%,${a} 100%)"></div><div class="wash" style="background:radial-gradient(ellipse at 85% 15%,#fff2,#0000 55%)"></div>`   // no photo: a full colour type slide
       : `<div class="wash" style="background:linear-gradient(180deg,${a} 0%,${b}f0 ${cut * 0.7}%,${b}00 ${cut}%,#0000 70%,#000a 100%)"></div>`; },
   frame: (c, i, n, inner, s) => { const cream = s.mood === 'cream';
     return `${cream ? '' : editorial.bg(c, s)}${editorial.wash(s)}<div style="position:absolute;inset:0;color:${cream ? '#141414' : '#fff'}">
@@ -203,7 +204,7 @@ const editorial = {
       ${s.the ? `<div class="h" style="font-size:66px;margin-top:14px;text-shadow:0 4px 20px #0008">${c.rich(s.the)}</div>` : ''}</div>
     ${s.box ? `<div class="b" style="bottom:170px"><span class="box">${c.richb(s.box)}</span></div>` : ''}
     <div class="swipe">Swipe &rarr;</div><div class="hdl">${c.esc(c.C.handle || '')}</div>`,
-  text: (c, s) => `${editorial.head(c, s, 150)}
+  text: (c, s) => `${s.bg || s.circles ? editorial.head(c, s, 150) : editorial.head(c, { ...s, big: null, text: null, ref: null }, 150) + `<div class="b" style="top:${s.solo_top ?? 600}px"><div class="sub" style="font-size:${s.big_size || 78}px;line-height:1.1;text-shadow:none">${c.richb(s.big || '')}</div>${(s.text || []).map((p) => `<p class="p" style="font-size:48px;text-shadow:none">${c.richb(p)}</p>`).join('')}${s.ref ? `<div class="ref" style="margin-top:34px;opacity:.8;text-shadow:none">${c.esc(s.ref)}</div>` : ''}</div>`}
     ${s.circles ? `<div class="b" style="top:${s.circles_top ?? 640}px"><div class="circ">${s.circles.map(([t, b]) => `<div>${c.esc(t)}<b>${c.esc(b)}</b></div>`).join('')}</div></div>` : ''}
     ${s.box ? `<div class="b" style="bottom:${s.box_bottom ?? 150}px"><span class="box${s.mood === 'cream' ? ' dark' : ''}">${c.richb(s.box)}</span></div>` : ''}`,
   verse: (c, s) => `${editorial.head(c, { the: s.the, word: s.word, text: s.lead ? [s.lead] : [] }, 150)}
