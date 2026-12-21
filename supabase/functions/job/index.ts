@@ -43,6 +43,11 @@ Deno.serve(async (req) => {
       // cover (out/<ID>_cover.jpg): Instagram fetches it by URL, YouTube gets it via thumbnails.set; signed for the job's lifetime
       const { data: thumb } = await admin.from("files").select("path").eq("reel_id", job.reel_id).eq("kind", "thumbnail").eq("store", "supabase").order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (thumb?.path) out.cover_url = (await admin.storage.from("reel-media").createSignedUrl(thumb.path, 3 * 3600)).data?.signedUrl ?? null;
+      if (reel!.kind === "carousel") {   // image carousel (owner, Dec 21 2026): the slides in order, signed for the job's lifetime (Instagram fetches them by URL)
+        const { data: slides } = await admin.from("files").select("path").eq("reel_id", job.reel_id).eq("kind", "carousel_slide").eq("store", "supabase").order("path");
+        out.carousel = await Promise.all((slides ?? []).map(async (s: { path: string }) => (await admin.storage.from("reel-media").createSignedUrl(s.path, 3 * 3600)).data?.signedUrl ?? null));
+        if (job.platform === "youtube") return json({ error: "a carousel posts to Instagram and Facebook only" }, 400);
+      }
       if (job.platform === "youtube") {
         out.youtube = { access_token: await youtubeAccessToken(), title: caps.youtube_title || (reel!.kind === "longform" ? reel!.title : `${reel!.title} #Shorts`), description: caps.youtube_description || caps.instagram || "",
           tags: (reel!.hashtags ?? []).map((t: string) => t.replace(/^#/, "")), playlist_id: (await getIntegration("youtube"))?.playlist_id ?? null };

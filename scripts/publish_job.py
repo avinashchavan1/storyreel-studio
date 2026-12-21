@@ -4,6 +4,7 @@ Gets everything from the studio job API using a one-time job token, then:
   YouTube  : resumable upload of the 4K master (videos.insert), Shorts metadata
   Instagram: Reels via the Instagram API with Instagram Login (resumable upload, then media_publish)
   Facebook : Reels on the channel's Page (video_reels start → rupload → finish PUBLISHED)
+  Carousels (reel kind 'carousel'): Instagram CAROUSEL album, Facebook multi-photo Page post, from the signed slide links
 Progress and the final post link are reported back to the app."""
 import json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
@@ -334,6 +335,48 @@ def facebook(spec, path):
         except Exception as e: report(log=f"Facebook kept its own cover ({str(e)[:200]})")
     return f"https://www.facebook.com/reel/{vid}", vid, f"Published Facebook reel {vid} on {fb.get('page_name') or page}"
 
+def instagram_carousel(spec, _path=None):
+    """Image carousel (owner, Dec 21 2026): one container per slide (is_carousel_item, image_url = the signed JPEG link),
+    then a CAROUSEL container with the caption, wait until it is FINISHED, publish. Instagram takes 2-10 images."""
+    ig = spec["instagram"]; tok = ig["access_token"]; uid = ig["user_id"]; print(f"::add-mask::{tok}")
+    IG = ig.get("api_base") or IG_API; urls = [u for u in spec.get("carousel") or [] if u]
+    if not 2 <= len(urls) <= 10: raise RuntimeError(f"A carousel needs 2-10 slides; this one has {len(urls)}")
+    st = lambda cid: call("GET", f"{IG}/{cid}?fields=status_code,status&access_token={urllib.parse.quote(tok)}")
+    def ready(cid, what):
+        for _ in range(40):
+            s = st(cid); code = s.get("status_code")
+            if code == "FINISHED": return
+            if code in ("ERROR", "EXPIRED"): raise RuntimeError(f"Instagram could not use {what}: {s.get('status')}")
+            time.sleep(6)
+        raise RuntimeError(f"Instagram was still processing {what} after 4 min")
+    kids = []
+    for i, u in enumerate(urls, 1):
+        report(step=f"Instagram carousel: slide {i} of {len(urls)}")
+        c = call("POST", f"{IG}/{uid}/media?{urllib.parse.urlencode({'image_url': u, 'is_carousel_item': 'true', 'access_token': tok})}")
+        ready(c["id"], f"slide {i}"); kids.append(c["id"])
+    report(log=f"{len(kids)} slides are on Instagram; creating the carousel")
+    c = call("POST", f"{IG}/{uid}/media?{urllib.parse.urlencode({'media_type': 'CAROUSEL', 'children': ','.join(kids), 'caption': ig['caption'][:2200], 'access_token': tok})}")
+    ready(c["id"], "the carousel")
+    mid = call("POST", f"{IG}/{uid}/media_publish?{urllib.parse.urlencode({'creation_id': c['id'], 'access_token': tok})}")["id"]
+    report(log=f"Instagram published carousel {mid} (never publish it again)")
+    link = call("GET", f"{IG}/{mid}?fields=permalink&access_token={urllib.parse.quote(tok)}").get("permalink") or os.environ.get("IG_PROFILE_URL", "")
+    return link, mid, f"Published carousel {mid} ({len(kids)} slides)"
+
+def facebook_carousel(spec, _path=None):
+    """Facebook Page multi-photo post: each slide uploaded unpublished (/photos, url=...), then one feed post with them all attached."""
+    fb = spec["facebook"]; tok = fb["access_token"]; page = fb["page_id"]; print(f"::add-mask::{tok}")
+    G = fb.get("api_base") or "https://graph.facebook.com/v21.0"; urls = [u for u in spec.get("carousel") or [] if u]
+    if len(urls) < 2: raise RuntimeError(f"A carousel needs at least 2 slides; this one has {len(urls)}")
+    ids = []
+    for i, u in enumerate(urls, 1):
+        report(step=f"Facebook photos: slide {i} of {len(urls)}")
+        ids.append(call("POST", f"{G}/{page}/photos?{urllib.parse.urlencode({'url': u, 'published': 'false', 'access_token': tok})}")["id"])
+    form = {"message": fb.get("description", "")[:5000], "access_token": tok}
+    for i, x in enumerate(ids): form[f"attached_media[{i}]"] = json.dumps({"media_fbid": x})
+    post = call("POST", f"{G}/{page}/feed?{urllib.parse.urlencode(form)}")["id"]
+    report(log=f"Facebook published post {post} with {len(ids)} photos (never publish it again)")
+    return f"https://www.facebook.com/{post}", post, f"Published Facebook carousel {post} on {fb.get('page_name') or page}"
+
 def first_comment(spec, ext_id):
     """Post the reel's question as the first comment (starts the conversation in the first minutes). Never fails the post."""
     text = (spec.get("first_comment") or "").strip()
@@ -361,8 +404,12 @@ def main():
             if spec.get(k): print(f"::add-mask::{spec[k]}")
         for sec in ("youtube", "instagram", "facebook"):
             if (spec.get(sec) or {}).get("access_token"): print(f"::add-mask::{spec[sec]['access_token']}")
-        path = download(spec, f"/tmp/{spec['code']}_{spec['platform']}.mp4")
-        url, ext_id, msg = {"youtube": youtube, "facebook": facebook}.get(spec["platform"], instagram)(spec, path)
+        if spec.get("carousel") is not None:     # image carousel: no video master to download
+            if spec["platform"] == "youtube": raise RuntimeError("A carousel posts to Instagram and Facebook only")
+            url, ext_id, msg = (facebook_carousel if spec["platform"] == "facebook" else instagram_carousel)(spec)
+        else:
+            path = download(spec, f"/tmp/{spec['code']}_{spec['platform']}.mp4")
+            url, ext_id, msg = {"youtube": youtube, "facebook": facebook}.get(spec["platform"], instagram)(spec, path)
         msg += first_comment(spec, ext_id)
         report(status="done", step="posted", result_url=url, external_id=ext_id, log=f"{msg} → {url}")
     except Exception as e:

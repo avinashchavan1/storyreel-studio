@@ -89,7 +89,11 @@ export async function refreshStats(onlyDue = false) {
         stats.likes = v.likes?.summary?.total_count ?? null; stats.comments = v.comments?.summary?.total_count ?? null;
         // Meta names Reels plays differently across API versions: remember the one that works, try the others only if it stops
         const known = fbI?.views_metric as string | undefined;
-        for (const m of [...(known ? [known] : []), ...["fb_reels_total_plays", "blue_reels_play_count", "total_video_views", "post_video_views"].filter((x) => x !== known)]) {
+        if (String(p.external_id).includes("_")) {   // a Page feed post (carousel: <page>_<post>), not a video: its reach stands in for views
+          const ins = await q(`${p.external_id}/insights?metric=post_impressions_unique`);
+          const val = ins.data?.[0]?.values?.[0]?.value;
+          if (val != null) stats.views = Number(val) || 0; else if (ins.error) stats.insights_error = String(ins.error.message ?? ins.error).slice(0, 200);
+        } else for (const m of [...(known ? [known] : []), ...["fb_reels_total_plays", "blue_reels_play_count", "total_video_views", "post_video_views"].filter((x) => x !== known)]) {
           const ins = await q(`${p.external_id}/video_insights?metric=${m}`);
           const val = ins.data?.[0]?.values?.[0]?.value;
           if (val != null) { stats.views = typeof val === "number" ? val : Number(val) || 0; if (m !== known && fbI) { fbI.views_metric = m; await admin.from("integrations").update({ data: fbI }).eq("provider", "facebook"); } break; }

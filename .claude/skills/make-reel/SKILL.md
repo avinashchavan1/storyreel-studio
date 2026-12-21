@@ -11,9 +11,9 @@ S = `series/<series id>` (channel.json → series.id); R = `S/reels/<ID>`. Keep 
 
 ## 1. Research (step 1)
 - Topic = first reel in the owner's request queue (`python3 scripts/request_queue.py`, from the repo root; read any note), then the ideas the owner approved
-  on the Ideas page (`python3 scripts/idea_bank.py approved`, highest score first), else the next `idea` row of the series plan (★★★ first), unless the owner names one; check `S/research/` notes.
+  on the Ideas page (`python3 scripts/idea_bank.py approved`, highest priority first; never an idea still waiting in the Ideas tab), else the next `idea` row of the series plan (★★★ first), unless the owner names one; check `S/research/` notes.
   A topic from the bank: put `"idea": "<bank slug>"` in script.json and run `python3 scripts/idea_bank.py link <slug> <ID>` as soon as the
-  reel folder exists (writes `"reel"` into the bank file, moves the idea to "In the plan"), so a made idea never shows as a pick again.
+  reel folder exists (writes `"reel"` into the bank file, the idea leaves the Ideas page for the Board), so a made idea never shows as a pick again.
 - Read the base text itself: `python3 scripts/source_verse.py <book> <chapter> <verses>` (URL pattern in channel.json → source.verse_url).
   Read the whole episode, not just the verse you expect. Grep the translations for the key words. Save original text + translation of every verse you cite.
 - The popular version: find its real source text and copy its exact words (never from memory).

@@ -10,7 +10,7 @@
 //   4. Times: each platform its own best half-hour that day (research + audience + our own results); every 5th post per platform
 //      (every 8th once confidence is high) goes to the deterministic test hour, as Auto-fill does.
 import { bestHour, explain, istDate, istParts, isTestTurn, planDays, testHour, type Main, type ObsSet, type TestQueue } from "./bestTime";
-import type { Publication, Reel } from "./types";
+import { inReelLane, type Publication, type Reel } from "./types";
 
 export interface PlannedPost { platform: Main; at: Date; hour: number; best: number; test: boolean }
 export interface PlannedReel { reel: Reel; day: number; why: string[]; posts: PlannedPost[]; locked: boolean }
@@ -26,9 +26,9 @@ export function reshufflePlan(reels: Reel[], pubs: Publication[], obs: ObsSet, t
   const kept: Reshuffle["kept"] = [], skipped: Reshuffle["skipped"] = [];
 
   // 1. the reels to place
-  const cands = reels.filter((r) => r.kind !== "longform" && r.stage === "approved" && !mine(r).some((p) => p.state === "posted" || p.state === "posting"))
+  const cands = reels.filter((r) => inReelLane(r) && r.stage === "approved" && !mine(r).some((p) => p.state === "posted" || p.state === "posting"))
     .sort((a, b) => (a.plan_no ?? 9999) - (b.plan_no ?? 9999) || a.code.localeCompare(b.code));
-  for (const r of reels) if (r.kind !== "longform" && r.stage === "review") skipped.push({ code: r.code, reason: "waiting for your review" });
+  for (const r of reels) if (inReelLane(r) && r.stage === "review") skipped.push({ code: r.code, reason: "waiting for your review" });
   const place: Reel[] = [];
   for (const r of cands) { if (r.reviewed) place.push(r); else skipped.push({ code: r.code, reason: "approved but its citations aren't checked" }); }
 
@@ -44,7 +44,7 @@ export function reshufflePlan(reels: Reel[], pubs: Publication[], obs: ObsSet, t
   const after = pubs.filter((p) => !cleared.has(p.id));
   for (const p of after) {
     const r = byId.get(p.reel_id); if (!r || p.state !== "scheduled" || place.includes(r)) continue;
-    const why = r.kind === "longform" ? "long-form: keeps its Sunday" : pubs.some((q) => q.reel_id === r.id && q.state === "posted") ? "already posted elsewhere" : "not approved: left as it is";
+    const why = r.kind === "longform" ? "long-form: keeps its Sunday" : r.kind === "carousel" ? "carousel: its own lane, not re-shuffled" : pubs.some((q) => q.reel_id === r.id && q.state === "posted") ? "already posted elsewhere" : "not approved: left as it is";
     kept.push({ code: r.code, reason: `${p.platform}, ${why}` });
   }
 
@@ -52,7 +52,7 @@ export function reshufflePlan(reels: Reel[], pubs: Publication[], obs: ObsSet, t
   // and the planned Sunday of a long-form video in production (Facebook catch-ups don't take a day)
   const blocked = new Set<number>();
   for (const p of after) {
-    const r = byId.get(p.reel_id); if (!r || !LIVE.includes(p.state) || locked.has(r.id)) continue;
+    const r = byId.get(p.reel_id); if (!r || !LIVE.includes(p.state) || locked.has(r.id) || r.kind === "carousel") continue;   // a carousel never takes the reel's day
     if (r.kind === "longform" || p.platform === "youtube" || p.platform === "instagram") { const d = dayOf(p); if (d !== null) blocked.add(d); }
   }
   for (const x of reels) if (x.kind === "longform" && x.post_on && !["idea", "researching", "published", "dropped"].includes(x.stage) && !pubs.some((p) => p.reel_id === x.id && LIVE.includes(p.state)))

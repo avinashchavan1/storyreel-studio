@@ -28,12 +28,14 @@ export default function ReelDetail() {
   const preview = latest("preview");
   const cover = latest("thumbnail");
   const poster = cover ?? latest("poster");
-  const produced = !["idea", "researching"].includes(r.stage) && !!r.script;
+  const slides = (files.data ?? []).filter((f) => f.kind === "carousel_slide").sort((a, b) => (a.path ?? "").localeCompare(b.path ?? ""));   // carousel posts (kind 'carousel')
+  const car = r.kind === "carousel";
+  const produced = !["idea", "researching"].includes(r.stage) && (!!r.script || (car && slides.length > 0));
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <nav className="flex items-center gap-1.5 text-sm font-semibold text-parchment/50" aria-label="Breadcrumb"><Link to="/reels" className="flex items-center gap-1 hover:text-parchment"><ArrowLeft size={15} /> Board</Link><span>/</span><span className="font-mono text-gold">{r.code}</span></nav>
-      <ApproveBar r={r} hasVideo={!!preview} />
+      <ApproveBar r={r} hasVideo={!!preview || (car && slides.length > 1)} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2"><Code>{r.code}</Code>{r.kind && <span className="text-sm text-parchment/55">{KIND_LABEL[r.kind]}</span>}<span className="text-sm text-parchment/55">· {r.source_ref}</span></div>
@@ -51,8 +53,9 @@ export default function ReelDetail() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
         <div className="mx-auto grid w-full max-w-[300px] content-start gap-3 lg:mx-0 lg:max-w-none">
+          {car ? <Slides slides={slides} /> : <>
           <Preview preview={preview} poster={poster} wide={r.kind === "longform"} />
-          <Cover cover={cover} wide={r.kind === "longform"} />
+          <Cover cover={cover} wide={r.kind === "longform"} /></>}
           <div className="flex flex-wrap items-center gap-2 text-sm text-parchment/55"><StageBadge stage={r.stage} /> <span className="tabular">{fmtLen(r.length_s)}</span> {r.updated_at && <span>· updated {fmtDate(r.updated_at)}</span>}</div>
         </div>
         <div className="min-w-0">
@@ -71,6 +74,26 @@ export default function ReelDetail() {
       </div>
     </div>
   );
+}
+
+// a carousel's slides, swipeable like on Instagram (4:5), with a counter
+function Slides({ slides }: { slides: FileRow[] }) {
+  const [i, setI] = useState(0);
+  if (!slides.length) return <div className="grid aspect-[4/5] w-full place-items-center rounded-2xl border border-dashed border-white/10 text-sm text-ink-soft">No slides yet</div>;
+  return (
+    <div className="grid gap-2">
+      <div className="relative">
+        <div className="flex aspect-[4/5] w-full snap-x snap-mandatory overflow-x-auto rounded-2xl ring-1 ring-white/10" onScroll={(e) => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / el.clientWidth)); }}>
+          {slides.map((f) => <SlideImg key={f.id} f={f} />)}
+        </div>
+        <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-bold text-white">{i + 1}/{slides.length}</span>
+      </div>
+      <div className="flex justify-center gap-1.5">{slides.map((f, k) => <span key={f.id} className={clsx("h-1.5 rounded-full", k === i ? "w-5 bg-gold" : "w-1.5 bg-white/25")} />)}</div>
+    </div>);
+}
+function SlideImg({ f }: { f: FileRow }) {
+  const u = useMediaUrl(f);
+  return <div className="w-full shrink-0 snap-center">{u.data ? <img src={u.data} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full animate-pulse bg-white/5" />}</div>;
 }
 
 function Preview({ preview, poster, wide }: { preview?: FileRow; poster?: FileRow; wide?: boolean }) {
@@ -150,7 +173,8 @@ function PublishTab({ r, files }: { r: Reel; files: FileRow[] }) {
   const [placed, setPlaced] = useState<AutoSlotResult | null>(null);
   const jobs = useJobs(r.id);
   const conn = useConnections();
-  const masters = { instagram: files.find((f) => f.kind === "master_instagram"), youtube: files.find((f) => f.kind === "master_youtube") };
+  const car = r.kind === "carousel", slide1 = files.filter((f) => f.kind === "carousel_slide").sort((a, b) => (a.path ?? "").localeCompare(b.path ?? ""))[0];
+  const masters = car ? { instagram: slide1, youtube: undefined } : { instagram: files.find((f) => f.kind === "master_instagram"), youtube: files.find((f) => f.kind === "master_youtube") };
   const p = conn.data?.providers ?? {};
   const canAuto: Record<string, boolean> = {
     youtube: ["github", "huggingface", "google_app", "youtube"].every((k) => p[k]?.connected),
@@ -179,7 +203,7 @@ function PublishTab({ r, files }: { r: Reel; files: FileRow[] }) {
       <PostEverywhere r={r} pubs={pubs.data ?? []} files={files} auto={canAuto} />
       {(pubs.data ?? []).some((p) => p.state === "posted") && <StoryKit r={r} cover={[...files].reverse().find((f) => f.kind === "thumbnail")} />}
       <div className="grid gap-4 xl:grid-cols-3">
-        {PLATFORMS.map((pl) => <Lane key={pl.key} r={r} platform={pl} pub={pubs.data?.find((x) => x.platform === pl.key)} master={masters[pl.master]}
+        {PLATFORMS.filter((pl) => !car || pl.key !== "youtube").map((pl) => <Lane key={pl.key} r={r} platform={pl} pub={pubs.data?.find((x) => x.platform === pl.key)} master={masters[pl.master]}
           auto={!!canAuto[pl.key]} job={jobs.data?.find((j) => j.platform === pl.key)} providers={p} />)}
       </div>
     </div>
@@ -208,7 +232,7 @@ function Lane({ r, platform, pub, master, auto, job, providers }: { r: Reel; pla
   };
   return (
     <Card className="grid content-start gap-3 !p-4">
-      <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{r.kind === "longform" ? `${platform.label} · full-length video` : platform.label}</h3><PubBadge state={active ? "posting" : state} /></div>
+      <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{r.kind === "longform" ? `${platform.label} · full-length video` : r.kind === "carousel" ? `${platform.label.replace(" Reels", "")} · carousel` : platform.label}</h3><PubBadge state={active ? "posting" : state} /></div>
       {master ? <MasterLink f={master} /> : <div className="rounded-lg bg-black/[.04] p-2 text-xs text-ink-soft dark:bg-white/5">Master file: not attached yet</div>}
 
       {state === "scheduled" && pub?.scheduled_for && <div className="rounded-lg bg-sky-50 p-2 text-xs font-semibold text-sky-900 dark:bg-sky-950/50 dark:text-sky-200">Scheduled for {fmtIST(pub.scheduled_for)}</div>}

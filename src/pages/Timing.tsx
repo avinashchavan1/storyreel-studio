@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Button, Card, ErrorNote, SectionTitle, Spinner } from "../components/ui";
 import { studio, usePublications, useReels } from "../lib/api";
 import { supabase } from "../lib/supabase";
+import { inReelLane } from "../lib/types";
 
 // Best time + Autopilot.
 // The server builds a weekday × hour score per platform every morning from: published studies (weak prior),
@@ -118,7 +119,7 @@ function AutopilotCard({ a, best }: { a: Auto; best: Record<string, Model> }) {
   };
   const code = Object.fromEntries((reels.data ?? []).map((r) => [r.id, r.code]));
   const upcoming = (pubs.data ?? []).filter((p) => p.state === "scheduled" && p.scheduled_for).sort((x, y) => x.scheduled_for!.localeCompare(y.scheduled_for!)).slice(0, 12);
-  const checked = (reels.data ?? []).filter((r) => r.kind !== "longform" && r.reviewed && r.stage !== "published").length;
+  const checked = (reels.data ?? []).filter((r) => inReelLane(r) && r.reviewed && r.stage !== "published").length;
   return (
     <Card className={a.enabled ? "ring-2 ring-emerald-500/40" : ""}>
       <SectionTitle right={<Button variant={a.enabled ? "default" : "primary"} disabled={st.busy} onClick={() => set({ enabled: !a.enabled })}><Rocket size={15} /> {a.enabled ? "Turn off" : "Turn on Autopilot"}</Button>}>

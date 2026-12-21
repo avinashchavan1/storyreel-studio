@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Idea bank: story ideas from the scriptures, scored for virality AND engagement; the owner sees them on the Ideas page ("Claude's picks").
    python3 scripts/idea_bank.py push            upsert every studio/ideas/*.json into the app (keeps the owner's status: approved/dropped stay;
-                                                 with channel.json → "ideas": {"auto_approve": true} new ideas go straight to "approved")
+                                                 new ideas wait in the Ideas tab for the owner; bank "verdict" {"v","why"} shows as Claude's badge)
    python3 scripts/idea_bank.py approved        what to make next, highest PRIORITY first (priority = 0.6 score + 0.4 engage)
    python3 scripts/idea_bank.py top [N]         the N best waiting picks (default 15)
    python3 scripts/idea_bank.py inbox           the owner's own story notes Claude has not checked yet (do this at session start)
    python3 scripts/idea_bank.py accept <id> <bank-slug> ["note"]   an owner note became bank idea <bank-slug> (add it to the bank + push first)
    python3 scripts/idea_bank.py drop <id> "why"                    an owner note can't be made (e.g. no readable verse); the owner sees why
+   python3 scripts/idea_bank.py research        ideas the owner sent back with "Research more" (do this at session start): read the text, answer each
+   python3 scripts/idea_bank.py answer <slug-or-id> "what I found"  write the answer on the idea (stays in "Asked Claude"; the owner decides)
    python3 scripts/idea_bank.py link <slug> <REEL>  a reel was made from bank idea <slug>: writes "reel" into the bank file + marks it made
    python3 scripts/idea_bank.py made            mark every made idea (bank "reel" field, or script.json "idea": "<slug>") as made in the app;
                                                  push / approved / top run this first, so a made idea never shows as a pick again
@@ -124,7 +126,9 @@ if cmd in ("push", "check"):
         rows.append({"source": "claude", "slug": i["slug"], "scripture": scr, "title": i["title"], "hook": i.get("hook"), "ref": i.get("ref"),
                      "why": i.get("why"), "score_parts": i.get("parts"), "score": s, "engage_parts": i.get("engage"), "engage": e,
                      "priority": priority(s, e), "story_type": i.get("type"), "prompt": i.get("prompt"), "body": body,
-                     "tags": [scr.lower().replace(" ", "-")] + ([i["type"]] if i.get("type") else []), "created_by": "claude"})
+                     "tags": [scr.lower().replace(" ", "-")] + ([i["type"]] if i.get("type") else []), "created_by": "claude",
+                     # Claude's verdict from our own results (bank "verdict": {"v": "make"|"skip", "why": "..."}); shown on the idea, the owner decides
+                     "verdict": (i.get("verdict") or {}).get("v"), "verdict_why": ((i.get("verdict") or {}).get("why") or None) and i["verdict"]["why"][:300]})
     for k in range(0, len(rows), 200):
         rest("POST", "ideas?on_conflict=slug", rows[k:k + 200], prefer="resolution=merge-duplicates,return=minimal")   # status not sent: the owner's ticks stay
     auto = (C.get("ideas") or {}).get("auto_approve")      # channel.json → ideas.auto_approve: the owner approves every bank idea up front
@@ -147,6 +151,17 @@ elif cmd in ("approved", "top"):
     if not rows: print("nothing approved yet" if cmd == "approved" else "no picks waiting"); sys.exit()
     print("prio score engage  scripture        title")
     for r in rows: print(f"{r['priority'] or r['score']:>4} {r['score']:>5} {r['engage'] if r['engage'] is not None else '-':>6}  {r['scripture']:<16} {r['title']}   [{r['ref'] or ''}]  ({r['slug']})")
+elif cmd == "research":
+    rows = rest("GET", "ideas?select=id,slug,title,body,ref,research_ask,research_asked_at&status=eq.research&research_answer=is.null&order=research_asked_at.asc", prefer="return=representation") or []
+    if not rows: print("no research asks waiting"); sys.exit()
+    for r in rows: print(f"{r['slug'] or r['id']}  {(r['research_asked_at'] or '')[:10]}  {r['title'] or r['body'].splitlines()[0]}  [{r['ref'] or ''}]\n    owner: {r['research_ask']}")
+    print(f"\n{len(rows)} waiting: research each in the text (and our results), update the bank idea/verdict if needed, push, then\n"
+          "  idea_bank.py answer <slug-or-id> \"what I found, plainly, and my advice\"")
+elif cmd == "answer" and len(sys.argv) >= 4:
+    k = sys.argv[2]; key = f"slug=eq.{k}" if not re.fullmatch(r"[0-9a-f-]{36}", k) else f"id=eq.{k}"
+    import datetime
+    got = rest("PATCH", f"ideas?{key}&status=eq.research", {"research_answer": sys.argv[3][:3000], "research_answered_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}, prefer="return=representation") or []
+    print(f"answered {k}" if got else f"{k}: no idea waiting in Asked Claude")
 elif cmd == "inbox":
     rows = rest("GET", "ideas?select=id,body,created_at,review&source=eq.owner&review=eq.pending&order=created_at.asc", prefer="return=representation") or []
     if not rows: print("no owner story notes waiting"); sys.exit()
@@ -156,7 +171,9 @@ elif cmd == "inbox":
 elif cmd == "accept" and len(sys.argv) >= 4:
     slug = sys.argv[3]
     if not rest("GET", f"ideas?select=id&slug=eq.{slug}", prefer="return=representation"): sys.exit(f"{slug} is not in the app yet: add it to the bank and push first")
+    note = (rest("GET", f"ideas?select=status&id=eq.{sys.argv[2]}", prefer="return=representation") or [{}])[0]
     rest("PATCH", f"ideas?id=eq.{sys.argv[2]}&source=eq.owner", {"review": "accepted", "bank_slug": slug, "review_note": sys.argv[4] if len(sys.argv) > 4 else None})
+    if note.get("status") in ("approved", "dropped"): rest("PATCH", f"ideas?slug=eq.{slug}&status=eq.new", {"status": note["status"]})   # the owner's call on the note carries over
     print(f"accepted → {slug}")
 elif cmd == "drop" and len(sys.argv) >= 4:
     rest("PATCH", f"ideas?id=eq.{sys.argv[2]}&source=eq.owner", {"review": "dropped", "review_note": sys.argv[3]})

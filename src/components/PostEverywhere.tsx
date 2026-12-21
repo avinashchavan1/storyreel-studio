@@ -36,7 +36,8 @@ export function PostEverywhere({ r, pubs, files, auto }: { r: Reel; pubs: Public
   const obs = useMemo(() => observations(allPubs.data ?? [], allReels.data ?? [], fol.data ?? []), [allPubs.data, allReels.data, fol.data]);
   const state = (k: Key) => pubs.find((p) => p.platform === k)?.state ?? "todo";
   const open = (k: Key) => !["posted", "posting", "scheduled"].includes(state(k));
-  const ready = (k: Key) => auto[k] && files.some((f) => f.kind === PL.find((p) => p.key === k)!.master);
+  const car = r.kind === "carousel", PLs = car ? PL.filter((p) => p.key !== "youtube") : PL;   // a carousel posts to Instagram + Facebook, from its slides
+  const ready = (k: Key) => auto[k] && files.some((f) => f.kind === (car ? "carousel_slide" : PL.find((p) => p.key === k)!.master));
   const [pick, setPick] = useState<Record<Key, boolean>>(() => Object.fromEntries(PL.map((p) => [p.key, true])) as Record<Key, boolean>);
   const [mode, setMode] = useState<"now" | "later">("later");
   // each platform its own time (owner, Dec 5 2026); "Use best slot" fills them from bestSlotFor (this reel, free days, topic fit)
@@ -44,7 +45,7 @@ export function PostEverywhere({ r, pubs, files, auto }: { r: Reel; pubs: Public
   const [why, setWhy] = useState<string>("");
   const [privacy, setPrivacy] = useState("public");
   const [st, setSt] = useState<{ busy?: boolean; msg?: string; errs?: string[] }>({});
-  const chosen = PL.filter((p) => pick[p.key] && open(p.key) && ready(p.key)).map((p) => p.key);
+  const chosen = PLs.filter((p) => pick[p.key] && open(p.key) && ready(p.key)).map((p) => p.key);
   const scheduled = pubs.filter((p) => p.state === "scheduled" && p.scheduled_for);
   const slot = useMemo(() => allPubs.data && allReels.data ? bestSlotFor(r, chosen.length ? chosen : ["youtube", "instagram", "facebook"], allReels.data, allPubs.data, obs) : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,7 +104,7 @@ export function PostEverywhere({ r, pubs, files, auto }: { r: Reel; pubs: Public
       )}
 
       <div className="flex flex-wrap gap-2">
-        {PL.map((p) => {
+        {PLs.map((p) => {
           const s = state(p.key), can = open(p.key) && ready(p.key);
           return (
             <label key={p.key} className={clsx("flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold", can ? "border-parchment-deep dark:border-night-700" : "border-dashed border-parchment-deep opacity-60 dark:border-night-700")}>

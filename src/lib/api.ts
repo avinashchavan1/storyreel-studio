@@ -12,7 +12,7 @@ const REEL_LIST = "id,series_id,code,plan_no,title,kind,stage,source_ref,art_cos
 
 // the pipeline: every reel except dropped / merged ones
 export const useReels = (opts?: { longform?: boolean }) =>
-  useQuery({ queryKey: ["reels", opts?.longform ? "with-longform" : "reels-only"], refetchInterval: 60e3, queryFn: async () => (await must<Reel[]>(supabase.from("reels").select(REEL_LIST).neq("stage", "dropped").order("plan_no", { ascending: true, nullsFirst: false }))).filter((r) => opts?.longform || r.kind !== "longform") });   // long-form rows stay out of reel lists unless asked for (For you, Board)
+  useQuery({ queryKey: ["reels", opts?.longform ? "with-longform" : "reels-only"], refetchInterval: 60e3, queryFn: async () => (await must<Reel[]>(supabase.from("reels").select(REEL_LIST).neq("stage", "dropped").order("plan_no", { ascending: true, nullsFirst: false }))).filter((r) => opts?.longform || (r.kind !== "longform" && r.kind !== "carousel")) });   // long-form and carousel rows stay out of reel lists unless asked for (For you, Board)
 export const useDroppedReels = () =>
   useQuery({ queryKey: ["reels", "dropped"], queryFn: () => must<Reel[]>(supabase.from("reels").select(REEL_LIST).eq("stage", "dropped").order("plan_no", { ascending: true })) });
 
@@ -178,7 +178,7 @@ export function useSaveCaptions() {
 
 // ---------- ideas inbox ----------
 export interface IdeaScore { surprise?: number; fame?: number; emotion?: number; festival?: number; proof?: number; fit?: number }
-export interface Idea { id: string; body: string; tags: string[]; status: "new" | "approved" | "promoted" | "dropped"; reel_id: string | null; created_by: string | null; created_at: string; updated_at: string;
+export interface Idea { id: string; body: string; tags: string[]; status: "new" | "approved" | "promoted" | "dropped" | "research"; reel_id: string | null; created_by: string | null; created_at: string; updated_at: string;
   // idea bank (Claude's picks): scripts/idea_bank.py fills these from studio/ideas/<scripture>.json
   source?: "owner" | "claude"; slug?: string | null; scripture?: string | null; title?: string | null; hook?: string | null; ref?: string | null; score?: number | null; score_parts?: IdeaScore | null; why?: string | null;
   // engagement (owner, Dec 19 2026): engage 0-100 from {debate, share, save, comment}; priority = 0.6 score + 0.4 engage
@@ -186,7 +186,8 @@ export interface Idea { id: string; body: string; tags: string[]; status: "new" 
   // the owner's own story notes: Claude checks them at the next session start (idea_bank.py inbox → accept/drop)
   review?: "pending" | "accepted" | "dropped" | null; review_note?: string | null; bank_slug?: string | null;
   // Reject (owner, Dec 20 2026): status "dropped" + an optional reason; the row stays, idea_bank.py never brings the story back
-  reject_reason?: string | null; rejected_at?: string | null; }
+  reject_reason?: string | null; rejected_at?: string | null; verdict?: "make" | "skip" | null; verdict_why?: string | null;
+  research_ask?: string | null; research_answer?: string | null; research_asked_at?: string | null; research_answered_at?: string | null; }
 export interface EngageScore { debate?: number; share?: number; save?: number; comment?: number }
 export interface IdeaPrompt { type: "question" | "comment_word" | "debate" | "save" | "share" | "reply"; en?: string; hi?: string }
 export const useIdeas = () => useQuery({ queryKey: ["ideas"], queryFn: () => must<Idea[]>(supabase.from("ideas").select("*").order("created_at", { ascending: false })) });

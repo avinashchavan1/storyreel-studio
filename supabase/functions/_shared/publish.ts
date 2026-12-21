@@ -11,9 +11,15 @@ export async function checkPublish(reel_id: string, platform: string) {
   const { data: reel } = await admin.from("reels").select("id,code,reviewed,kind").eq("id", reel_id).single();
   if (!reel) throw new PublishError("reel not found", 404);
   if (!reel.reviewed) throw new PublishError("Tick the citation check before posting");
-  const kind = platform === "youtube" ? "master_youtube" : "master_instagram";
-  const { data: master } = await admin.from("files").select("id").eq("reel_id", reel_id).eq("kind", kind).maybeSingle();
-  if (!master) throw new PublishError(`No ${platform} master attached to ${reel.code}`);
+  if (reel.kind === "carousel") {   // image carousel: Instagram + Facebook only, 2-10 slides (Instagram's limit)
+    if (platform === "youtube") throw new PublishError("A carousel posts to Instagram and Facebook only (Auto-posting is available for instagram, facebook)");
+    const { count } = await admin.from("files").select("id", { count: "exact", head: true }).eq("reel_id", reel_id).eq("kind", "carousel_slide");
+    if ((count ?? 0) < 2 || (count ?? 0) > 10) throw new PublishError(`No carousel master attached to ${reel.code}: it needs 2-10 slides, it has ${count ?? 0}`);
+  } else {
+    const kind = platform === "youtube" ? "master_youtube" : "master_instagram";
+    const { data: master } = await admin.from("files").select("id").eq("reel_id", reel_id).eq("kind", kind).maybeSingle();
+    if (!master) throw new PublishError(`No ${platform} master attached to ${reel.code}`);
+  }
   const need = platform === "youtube" ? ["github", "huggingface", "google_app", "youtube"] : ["github", "huggingface", "instagram"];
   for (const p of need) if (!(await getIntegration(p))) throw new PublishError(`Connect ${p.replace("_app", "")} first (Settings → Connections)`);
   if (platform === "facebook") { try { await facebookPage(); } catch (e) { throw new PublishError(e instanceof Error ? e.message : String(e)); } }

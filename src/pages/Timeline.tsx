@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { Button, ErrorNote, Spinner, StageBadge, fmtLen } from "../components/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { studio, useAllFiles, useConnections, useFollowers, useMediaUrl, usePublications, useReels, useSeries } from "../lib/api";
-import { KIND_LABEL, type FileRow, type Publication, type Reel } from "../lib/types";
+import { KIND_LABEL, type FileRow, type Publication, type Reel, inReelLane } from "../lib/types";
 import { doubleCandidate, weeklyOn, MAJOR, MIN_BACKLOG, occasionsOn, upcoming } from "../lib/occasions";
 import { bestHour, confidence, dayName, explain, fmtHour, istDate, istParts, isTestTurn, observations, planDays, testHour, type Main, type ObsSet, type TestQueue } from "../lib/bestTime";
 import { reshufflePlan, slotOptions, type Reshuffle } from "../lib/reshuffle";
@@ -36,7 +36,7 @@ export default function Timeline() {
   if (reels.isLoading || pubs.isLoading) return <Spinner label="Loading the timeline…" />;
   if (reels.error) return <ErrorNote error={reels.error} />;
   const everything = reels.data ?? [];
-  const all = [...everything.filter((r) => r.kind !== "longform")].sort((a, b) => (a.plan_no ?? 9999) - (b.plan_no ?? 9999));
+  const all = [...everything.filter((r) => inReelLane(r))].sort((a, b) => (a.plan_no ?? 9999) - (b.plan_no ?? 9999));
   const posted = (r: Reel) => (byReel[r.id] ?? []).filter((p) => p.state === "posted" && p.posted_at);
   const firstPost = (r: Reel) => posted(r).map((p) => new Date(p.posted_at!)).sort((a, b) => +a - +b)[0];
 
@@ -367,7 +367,7 @@ function WeekStrip({ todayN, reels, pubs, covers, plan }: { todayN: number; reel
       const kind = p.state === "posted" ? "posted" : "scheduled"; const cur = m.get(r.id);
       if (!cur || (cur.kind === "scheduled" && kind === "posted")) m.set(r.id, { reel: r, kind });
     }
-    const taken = [...m.values()].some((x) => x.reel.kind !== "longform");   // a day with a scheduled/posted reel shows no extra suggestion
+    const taken = [...m.values()].some((x) => inReelLane(x.reel));   // a day with a scheduled/posted reel shows no extra suggestion
     for (const s of plan) if (s.day === d && !taken && !m.has(s.reel.id)) m.set(s.reel.id, { reel: s.reel, kind: "suggested" });
     return [...m.values()];
   };
@@ -399,6 +399,7 @@ function DayCover({ reel, kind, f }: { reel: Reel; kind: "posted" | "scheduled" 
     <Link to={`/reels/${reel.code}`} title={`${reel.code} ${reel.title} · ${kind}`} className={clsx("relative block overflow-hidden rounded-md ring-2", kind === "posted" ? "ring-emerald-400/70" : kind === "scheduled" ? "ring-gold" : "opacity-70 ring-0 border border-dashed border-parchment/40")}>
       {u.data ? <img src={u.data} alt="" loading="lazy" className="aspect-[9/16] w-full object-cover" /> : <div className="grid aspect-[9/16] w-full place-items-center bg-white/5 font-mono text-[10px] text-gold">{reel.code}</div>}
       {reel.kind === "longform" && <span className="absolute inset-x-0 top-0 bg-violet-600/90 py-0.5 text-center text-[8px] font-extrabold uppercase tracking-wider text-white">Long</span>}
+      {reel.kind === "carousel" && <span className="absolute inset-x-0 top-0 bg-amber-600/90 py-0.5 text-center text-[8px] font-extrabold uppercase tracking-wider text-white">Carousel</span>}
       <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center font-mono text-[9px] font-bold text-white">{reel.code}</span>
     </Link>);
 }
@@ -418,7 +419,7 @@ function Scheduled({ reels, pubs }: { reels: Reel[]; pubs: Publication[] }) {
   }
   const list = [...rows.values()].map((x) => ({ ...x, posts: x.posts.sort((a, b) => a.scheduled_for!.localeCompare(b.scheduled_for!)) }))
     .sort((a, b) => a.posts[0].scheduled_for!.localeCompare(b.posts[0].scheduled_for!));
-  const reelsOn = (d: number) => list.filter((x) => x.day === d && x.reel.kind !== "longform" && x.posts.some((p) => p.platform !== "facebook" || !(p.scheduled_by ?? "").includes("catch-up")));
+  const reelsOn = (d: number) => list.filter((x) => x.day === d && inReelLane(x.reel) && x.posts.some((p) => p.platform !== "facebook" || !(p.scheduled_by ?? "").includes("catch-up")));
   const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
   const who = (p: Publication) => !p.scheduled_by ? "" : p.scheduled_by === "autopilot" ? "autopilot" : p.scheduled_by.includes("catch-up") ? "Facebook catch-up" : "you";
   let lastDay = -1;
@@ -428,13 +429,13 @@ function Scheduled({ reels, pubs }: { reels: Reel[]; pubs: Publication[] }) {
       <ul className="grid gap-1 text-sm">
         {list.map((x) => {
           const head = x.day !== lastDay; lastDay = x.day;
-          const clash = reelsOn(x.day).length > 1 && x.reel.kind !== "longform";
+          const clash = reelsOn(x.day).length > 1 && inReelLane(x.reel);
           return (
             <li key={`${x.day}:${x.reel.id}`} className={clsx(head && "mt-1.5 border-t border-parchment-deep pt-1.5 first:mt-0 first:border-0 first:pt-0 dark:border-white/10")}>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                 <span className="w-24 shrink-0 text-xs font-bold uppercase tracking-wider text-gold-deep dark:text-gold">{head ? dayLabel(new Date(x.posts[0].scheduled_for!)) : ""}</span>
                 <Link to={`/reels/${x.reel.code}`} className="font-mono font-bold text-gold-deep hover:underline dark:text-gold">{x.reel.code}</Link>
-                {x.reel.kind === "longform" && <span className="rounded bg-violet-600/90 px-1.5 text-[10px] font-extrabold uppercase tracking-wider text-white">Long-form</span>}
+                {x.reel.kind === "longform" && <span className="rounded bg-violet-600/90 px-1.5 text-[10px] font-extrabold uppercase tracking-wider text-white">Long-form</span>}{x.reel.kind === "carousel" && <span className="rounded bg-amber-600/90 px-1.5 text-[10px] font-extrabold uppercase tracking-wider text-white">Carousel</span>}
                 <span className="min-w-0 flex-1 truncate">{x.reel.title}</span>
               </div>
               <div className="ml-[6.5rem] flex flex-wrap gap-1.5 text-xs text-ink-soft dark:text-parchment/70">

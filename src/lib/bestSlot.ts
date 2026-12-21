@@ -33,9 +33,21 @@ export function bestSlotFor(r: Reel, platforms: Main[], reels: Reel[], pubs: Pub
     }
     return null;
   }
+  if (r.kind === "carousel") {   // own lane (owner, Dec 21 2026: one reel AND one carousel a day): Instagram + Facebook, 12:30 IST, first day with no carousel
+    const carDays = new Set(pubs.filter((p) => p.reel_id !== r.id && live(p) && kind.get(p.reel_id) === "carousel" && p.platform === "instagram").map(dayOfPub));
+    const lfDays = new Set(pubs.filter((p) => live(p) && kind.get(p.reel_id) === "longform").map(dayOfPub));
+    const want = (platforms.length ? platforms : (["instagram", "facebook"] as Main[])).filter((p) => p !== "youtube");
+    for (let d = today; d < today + 21; d++) {
+      const at = istDate(d, 12.5);
+      if (at.getTime() < now.getTime() + 30 * 60e3 || carDays.has(d) || lfDays.has(d)) continue;
+      return { day: d, times: Object.fromEntries(want.map((p) => [p, at])), why: `${dayName(d)}: the next day with no carousel · 12:30 (the lunch-break scroll; the reel keeps its evening slot)`, longform: false };
+    }
+    return null;
+  }
   // days that already have a reel on YouTube/Instagram, or a long-form video (its day has no short); Facebook catch-up posts don't count
   const taken = new Map<number, string>();
   for (const p of pubs) {
+    if (kind.get(p.reel_id) === "carousel") continue;   // carousels never take a reel's day
     if (p.reel_id === r.id || !live(p) || (p.platform !== "youtube" && p.platform !== "instagram" && kind.get(p.reel_id) !== "longform")) continue;
     const d = dayOfPub(p); if (d !== null && !taken.has(d)) taken.set(d, reels.find((x) => x.id === p.reel_id)?.code ?? "another reel");
   }

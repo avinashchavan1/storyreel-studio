@@ -1,0 +1,151 @@
+// Carousel themes (owner, Dec 21 2026: keep 1 Manuscript, 2 Museum, 3 Big type, 5 Fact-check; Manuscript first).
+// Each theme: css(ctx) + one template per slide type (hook | text | verse | cta). ctx gives helpers and the carousel.
+// Copy rule (owner, Dec 21 2026): simple, catchy English for an Indian audience; short lines, no literary phrasing.
+// Photos: public-domain only (studio/assets/photos/photos.json); no credit on the slide, credit in the caption.
+
+const pad = (n) => String(n).padStart(2, '0');
+
+const manuscript = {
+  css: ({ img }) => `
+    .s{background:#e9dcc0;color:#2a1d12}
+    .paper{position:absolute;inset:-40px;background:url(${img.paper}) center/cover;filter:sepia(.35) contrast(.9) brightness(1.05);opacity:.4}
+    .veil{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#efe4cbee 30%,#e9dcc0b8 70%,#d9c59ccc)}
+    .top{position:absolute;top:56px;left:72px;right:72px;display:flex;justify-content:space-between;font:700 22px Mont;letter-spacing:.3em;text-transform:uppercase;color:#7a2a16}
+    .rule{position:absolute;left:72px;right:72px;height:2px;background:#7a2a16}
+    .foot{position:absolute;bottom:60px;left:72px;right:72px;display:flex;justify-content:space-between;font:700 22px Mont;color:#7a2a16}
+    .b{position:absolute;left:72px;right:72px}
+    h1{font:400 100px/1.02 Play;letter-spacing:-.01em}
+    h1 em,h2 em{font-family:PlayI;font-style:normal;color:#a3311a}
+    h2{font:400 66px/1.12 Play}
+    .sub{font:600 38px/1.4 Mont;color:#3b2a1c}
+    .p{font:500 36px/1.45 Mont;color:#3b2a1c;margin-top:28px}.p b,.sub b,.m b{color:#a3311a;font-weight:800}
+    .k{font:800 22px Mont;letter-spacing:.28em;text-transform:uppercase;color:#7a2a16}
+    .seal{position:absolute;width:150px;height:150px;border-radius:50%;border:4px solid #a3311a;color:#a3311a;display:flex;align-items:center;justify-content:center;text-align:center;font:800 20px/1.25 Mont;letter-spacing:.12em;transform:rotate(-12deg);background:#efe4cb90}
+    .inset{border:3px solid #2a1d12;box-shadow:10px 10px 0 #2a1d12;background-size:cover;background-position:center 30%;filter:sepia(.12)}
+    .deva{font:700 60px/1.5 Mukta;color:#a3311a}
+    .tr{font:italic 500 24px/1.4 Mont;color:#7a2a16b0;margin-top:10px}
+    .en{font:400 46px/1.32 PlayI;color:#2a1d12;margin-top:40px}
+    .m{font:600 38px/1.42 Mont;color:#2a1d12;margin-top:18px}
+    .swipe{position:absolute;right:72px;bottom:140px;background:#2a1d12;color:#efe4cb;font:800 28px Mont;padding:16px 30px;border-radius:40px}
+    .pill{display:inline-block;border:3px solid #2a1d12;border-radius:40px;padding:14px 28px;font:800 26px Mont;margin-right:16px}
+    .pill.on{background:#a3311a;border-color:#a3311a;color:#fff}`,
+  frame: (c, i, n, inner) => `<div class="paper"></div><div class="veil"></div>
+    <div class="top"><span>${c.esc(c.C.brand || '')}</span><span>${pad(i + 1)} / ${pad(n)}</span></div><div class="rule" style="top:104px"></div>
+    ${inner}<div class="rule" style="bottom:110px"></div><div class="foot"><span>${c.esc(c.C.handle || '')}</span><span>${c.esc(c.C.tag || 'Myth vs Text')}</span></div>`,
+  hook: (c, s) => `
+    <div class="b" style="top:170px"><h1>${c.rich(s.title)}</h1>${s.sub ? `<p class="sub" style="margin-top:34px;max-width:860px">${c.richb(s.sub)}</p>` : ''}</div>
+    ${s.inset ? `<div class="b inset" style="top:${s.inset_top ?? 760}px;height:${s.inset_h ?? 360}px;right:${s.inset ? 260 : 72}px;background-image:url(${c.pic(s.inset)});${s.inset_pos ? `background-position:${s.inset_pos}` : ''}"></div>` : ''}
+    <div class="seal" style="right:72px;bottom:${s.inset ? 300 : 240}px">MYTH<br>vs<br>TEXT</div>
+    <div class="swipe" style="${s.inset ? 'bottom:140px' : ''}">Swipe &rarr;</div>`,
+  text: (c, s) => `
+    <div class="b" style="top:170px">${s.kicker ? `<div class="k">${c.esc(s.kicker)}</div>` : ''}
+      <h2 style="margin-top:22px">${c.rich(s.big)}</h2>${(s.text || []).map((p) => `<p class="p">${c.richb(p)}</p>`).join('')}
+      ${s.ref ? `<div class="k" style="margin-top:26px;letter-spacing:.12em;opacity:.8">${c.esc(s.ref)}</div>` : ''}</div>
+    ${s.inset ? `<div class="b inset" style="bottom:170px;height:${s.inset_h ?? 400}px;background-image:url(${c.pic(s.inset)});${s.inset_pos ? `background-position:${s.inset_pos}` : ''}"></div>` : ''}`,
+  verse: (c, s) => `
+    <div class="b" style="top:170px">${s.kicker ? `<div class="k">${c.esc(s.kicker)}</div>` : ''}
+      ${s.lead ? `<p class="p" style="margin-top:20px">${c.richb(s.lead)}</p>` : ''}
+      <div class="k" style="margin-top:40px;letter-spacing:.18em">${c.esc(s.source)} · ${c.esc(s.ref)}</div>
+      <div class="deva" style="margin-top:14px">${s.lines.map(c.esc).join('<br>')}</div>${s.translit ? `<div class="tr">${c.esc(s.translit)}</div>` : ''}
+      <div class="en">${c.esc(s.en)}</div>
+      <div style="width:160px;height:2px;background:#7a2a16;margin:44px 0 30px"></div>
+      <div class="k">What it means</div><p class="m">${c.richb(s.meaning)}</p></div>`,
+  cta: (c, s) => `
+    <div class="b" style="top:170px">${s.kicker ? `<div class="k">${c.esc(s.kicker)}</div>` : ''}
+      ${s.big ? `<h2 style="margin-top:22px">${c.rich(s.big)}</h2>` : ''}${(s.text || []).map((p) => `<p class="p">${c.richb(p)}</p>`).join('')}</div>
+    <div class="b" style="bottom:170px">${s.question ? `<h2 style="font-size:56px;color:#a3311a">${c.rich(s.question)}</h2>` : ''}
+      <div style="margin-top:40px"><span class="pill on">Save this</span><span class="pill">Follow for more</span></div></div>`,
+};
+
+const museum = {
+  css: () => `
+    .s{background:#f3f1ec;color:#141414}
+    .b{position:absolute;left:90px;right:90px}
+    .no{font:700 22px Mont;letter-spacing:.2em;color:#8a8278;text-transform:uppercase}
+    h1{font:500 76px/1.08 Play;letter-spacing:-.015em}h2{font:500 60px/1.12 Play}
+    h1 em,h2 em{font-family:PlayI;font-style:normal}
+    .hr{height:1px;background:#14141440}
+    .p{font:500 34px/1.5 Mont;color:#222;margin-top:22px}.p b,.m b{font-weight:800}
+    .frame{position:absolute;left:90px;right:90px;background-size:cover;background-position:center;box-shadow:0 30px 60px #0003}
+    .card{background:#fff;padding:56px 54px;box-shadow:0 20px 50px #0002}
+    .deva{font:700 54px/1.5 Mukta}.tr{font:italic 500 24px Mont;color:#5b554d;margin-top:6px}
+    .m{font:500 34px/1.5 Mont;color:#222}
+    .pill{display:inline-block;border:2px solid #141414;border-radius:40px;padding:12px 26px;font:700 24px Mont;letter-spacing:.08em;margin-right:14px}.pill.on{background:#141414;color:#fff}
+    .foot{position:absolute;left:90px;right:90px;bottom:70px;display:flex;justify-content:space-between;font:600 22px Mont;color:#5b554d}`,
+  frame: (c, i, n, inner) => `${inner}<div class="foot"><span>${c.esc(c.C.handle || '')}</span><span>${i + 1} / ${n}</span></div>`,
+  hook: (c, s) => `${s.inset ? `<div class="frame" style="top:110px;height:600px;background-image:url(${c.pic(s.inset)});${s.inset_pos ? `background-position:${s.inset_pos}` : ''}"></div>` : ''}
+    <div class="b" style="top:${s.inset ? 780 : 260}px"><div class="no">Exhibit 01 · Myth vs Text</div><h1 style="margin-top:20px">${c.rich(s.title)}</h1>
+    <div class="hr" style="margin:30px 0 22px"></div>${s.sub ? `<p class="p" style="margin-top:0">${c.richb(s.sub)}</p>` : ''}</div>`,
+  text: (c, s) => `<div class="b" style="top:110px"><div class="no">${c.esc(s.kicker || '')}</div><h2 style="margin-top:20px">${c.rich(s.big)}</h2>
+    ${(s.text || []).map((p) => `<p class="p">${c.richb(p)}</p>`).join('')}</div>
+    ${s.inset ? `<div class="frame" style="bottom:150px;height:440px;background-image:url(${c.pic(s.inset)});${s.inset_pos ? `background-position:${s.inset_pos}` : ''}"></div>` : ''}`,
+  verse: (c, s) => `<div class="b" style="top:110px"><div class="no">${c.esc(s.kicker || 'The source')}</div></div>
+    <div class="b card" style="top:190px"><div class="no" style="color:#141414">${c.esc(s.source)} · ${c.esc(s.ref)}</div>
+      <div class="deva" style="margin-top:24px">${s.lines.map(c.esc).join('<br>')}</div>${s.translit ? `<div class="tr">${c.esc(s.translit)}</div>` : ''}
+      <div class="hr" style="margin:30px 0"></div><h2 style="font-size:48px">${c.esc(s.en)}</h2></div>
+    <div class="b m" style="bottom:160px"><b>What it means.</b> ${c.richb(s.meaning)}</div>`,
+  cta: (c, s) => `<div class="b" style="top:160px"><div class="no">${c.esc(s.kicker || '')}</div>${s.big ? `<h2 style="margin-top:20px">${c.rich(s.big)}</h2>` : ''}
+    ${(s.text || []).map((p) => `<p class="p">${c.richb(p)}</p>`).join('')}</div>
+    <div class="b" style="bottom:170px">${s.question ? `<h2>${c.rich(s.question)}</h2>` : ''}<div style="margin-top:34px"><span class="pill on">Save this</span><span class="pill">Follow</span></div></div>`,
+};
+
+const bigtype = {
+  css: ({ img }) => `
+    .s{background:#ff5b1f;color:#111}
+    .grid{position:absolute;inset:0;background-image:linear-gradient(#0000001a 2px,transparent 2px),linear-gradient(90deg,#0000001a 2px,transparent 2px);background-size:135px 135px}
+    .duo{position:absolute;right:-120px;bottom:-60px;width:800px;height:800px;background-size:cover;background-position:center 30%;filter:grayscale(1) contrast(1.4);mix-blend-mode:multiply;opacity:.45;border-radius:50%}
+    .b{position:absolute;left:64px;right:64px}
+    .tag{background:#111;color:#ff5b1f;font:800 26px Mont;letter-spacing:.16em;padding:12px 20px;display:inline-block;text-transform:uppercase}
+    h1{font:900 120px/0.92 Mont;letter-spacing:-.045em;text-transform:uppercase}h2{font:900 74px/1.0 Mont;letter-spacing:-.035em}
+    h1 em,h2 em{font-style:normal;color:#fff}
+    .n{font:900 280px/0.8 Mont;letter-spacing:-.06em}
+    .p{font:700 36px/1.3 Mont;margin-top:24px}.p b{color:#fff}
+    .deva{font:700 62px/1.45 Mukta}.tr{font:italic 600 24px Mont;margin-top:6px}
+    .bar{height:8px;background:#111;margin:36px 0}
+    .foot{position:absolute;left:64px;right:64px;bottom:56px;display:flex;justify-content:space-between;font:800 24px Mont}`,
+  frame: (c, i, n, inner) => `<div class="grid"></div>${inner}<div class="b" style="top:60px;display:flex;justify-content:space-between"><span class="tag">${c.esc(c.C.tag || 'Myth vs Text')}</span><span style="font:800 26px Mont">${i + 1}/${n}</span></div>
+    <div class="foot"><span>${c.esc(c.C.handle || '')}</span><span>${i === 0 ? 'Swipe &rarr;' : ''}</span></div>`,
+  hook: (c, s) => `${s.inset ? `<div class="duo" style="background-image:url(${c.pic(s.inset)});${s.inset_pos ? `background-position:${s.inset_pos}` : ''}"></div>` : ''}<div class="b" style="top:190px"><h1>${c.rich(s.title)}</h1></div>
+    ${s.sub ? `<div class="b p" style="bottom:140px;max-width:620px">${c.richb(s.sub)}</div>` : ''}`,
+  text: (c, s, i) => `<div class="b n" style="top:170px">${pad(i + 1)}</div><div class="b" style="top:460px">${s.kicker ? `<span class="tag">${c.esc(s.kicker)}</span>` : ''}
+    <h2 style="margin-top:28px">${c.rich(s.big)}</h2>${(s.text || []).map((p) => `<p class="p">${c.richb(p)}</p>`).join('')}</div>`,
+  verse: (c, s, i) => `<div class="b n" style="top:170px">${pad(i + 1)}</div><div class="b" style="top:460px"><span class="tag">${c.esc(s.source)} ${c.esc(s.ref)}</span>
+    <div class="deva" style="margin-top:24px">${s.lines.map(c.esc).join('<br>')}</div>${s.translit ? `<div class="tr">${c.esc(s.translit)}</div>` : ''}
+    <div class="bar"></div><h2 style="font-size:50px">${c.esc(s.en)}</h2><p class="p">${c.richb(s.meaning)}</p></div>`,
+  cta: (c, s) => `<div class="b" style="top:190px">${s.kicker ? `<span class="tag">${c.esc(s.kicker)}</span>` : ''}${s.big ? `<h2 style="margin-top:28px">${c.rich(s.big)}</h2>` : ''}
+    ${(s.text || []).map((p) => `<p class="p">${c.richb(p)}</p>`).join('')}</div>
+    <div class="b" style="bottom:140px">${s.question ? `<h2 style="font-size:60px">${c.rich(s.question)}</h2>` : ''}<div class="p">SAVE IT. FOLLOW FOR MORE.</div></div>`,
+};
+
+const factcheck = {
+  css: () => `
+    .s{background:#0f1115;color:#f2f2f2}
+    .ph{position:absolute;inset:0;background-size:cover;background-position:center 30%;filter:grayscale(.2) brightness(.4) blur(1px)}
+    .b{position:absolute;left:64px;right:64px}
+    .card{background:#fbfaf7;color:#14161a;border-radius:28px;padding:44px 48px;box-shadow:0 30px 80px #000a}
+    .lab{font:800 22px Mont;letter-spacing:.2em;text-transform:uppercase}
+    .myth{font:800 50px/1.15 Mont;text-decoration:line-through;text-decoration-color:#e5372a;text-decoration-thickness:7px;color:#6b6f78}
+    h1,h2{font:800 58px/1.12 Mont;letter-spacing:-.02em}h2{font-size:50px}
+    h1 em,h2 em{font-style:normal;background:#ffe066;padding:0 6px}
+    .stamp{position:absolute;border:6px solid #e5372a;color:#e5372a;font:900 50px Mont;letter-spacing:.08em;padding:6px 24px;transform:rotate(-8deg);border-radius:10px;background:#fbfaf7e8}
+    .ok{display:inline-flex;align-items:center;gap:12px;color:#138a52}.ok i{width:38px;height:38px;border-radius:50%;background:#138a52;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:900 24px Mont;font-style:normal}
+    .deva{font:700 50px/1.5 Mukta}.src{font:600 24px Mont;color:#555b66}
+    .p{font:600 34px/1.42 Mont;margin-top:14px}.p b{background:#ffe066;padding:0 6px}
+    .hr{height:2px;background:#e3e1db;margin:32px 0}
+    .foot{position:absolute;left:64px;right:64px;bottom:66px;display:flex;justify-content:space-between;font:700 24px Mont}`,
+  frame: (c, i, n, inner, s) => `${s.bg ? `<div class="ph" style="background-image:url(${c.pic(s.bg)})"></div>` : ''}
+    <div class="b" style="top:64px;font:800 24px Mont;letter-spacing:.2em">${i === 0 ? 'FACT CHECK' : s.type === 'verse' ? 'EVIDENCE' : 'FACT CHECK'} · ${i + 1}/${n}</div>${inner}
+    <div class="foot"><span>${c.esc(c.C.handle || '')}</span><span>${i === 0 ? 'Swipe &rarr;' : ''}</span></div>`,
+  hook: (c, s) => `<div class="b card" style="top:300px"><div class="lab" style="color:#e5372a">What we heard</div><div class="myth" style="margin-top:16px">${c.esc(s.myth || '')}</div>
+    <div class="hr"></div><div class="lab ok"><i>✓</i>What the text says</div><h1 style="margin-top:16px">${c.rich(s.title)}</h1>${s.sub ? `<div class="src" style="margin-top:20px">${c.richb(s.sub)}</div>` : ''}</div>
+    <div class="stamp" style="right:70px;top:230px">${c.esc(s.stamp || 'NOT QUITE')}</div>`,
+  text: (c, s) => `<div class="b card" style="top:220px">${s.kicker ? `<div class="lab" style="color:#555b66">${c.esc(s.kicker)}</div>` : ''}<h2 style="margin-top:16px">${c.rich(s.big)}</h2>
+    ${(s.text || []).map((p) => `<p class="p">${c.richb(p)}</p>`).join('')}</div>`,
+  verse: (c, s) => `<div class="b card" style="top:200px"><div class="lab ok"><i>✓</i>${c.esc(s.source)} · ${c.esc(s.ref)}</div>
+    <div class="deva" style="margin-top:24px">${s.lines.map(c.esc).join('<br>')}</div>${s.translit ? `<div class="src" style="font-style:italic">${c.esc(s.translit)}</div>` : ''}
+    <h2 style="margin-top:28px;font-size:44px">${c.esc(s.en)}</h2><div class="hr"></div><div class="lab" style="color:#555b66">Verdict</div><p class="p">${c.richb(s.meaning)}</p></div>`,
+  cta: (c, s) => `<div class="b card" style="top:240px">${s.kicker ? `<div class="lab" style="color:#555b66">${c.esc(s.kicker)}</div>` : ''}${s.big ? `<h2 style="margin-top:16px">${c.rich(s.big)}</h2>` : ''}
+    ${(s.text || []).map((p) => `<p class="p">${c.richb(p)}</p>`).join('')}<div class="hr"></div>${s.question ? `<h2 style="color:#e5372a">${c.rich(s.question)}</h2>` : ''}</div>`,
+};
+
+module.exports = { manuscript, museum, bigtype, factcheck };

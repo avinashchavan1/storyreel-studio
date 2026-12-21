@@ -188,7 +188,9 @@ async function bestHourOn(p: P, dateIst: Date, minLeadH = 2) {
  *     a reel matching a big festival (weight >= 4) within 21 days waits for it. Only CHECKED reels (citations ticked); never longform.
  *  6. Facebook: the day's reel the same evening, plus the backlog (reels already live elsewhere, oldest first) 1 a day at 11:00 IST until caught up.
  *  7. Long-form: an approved full-length video on YouTube, Sunday 11:00 IST, at most one a week (doesn't take the reel's slot).
- *  8. Never moves, replaces or doubles anything already scheduled, posting or posted. */
+ *  8. Never moves, replaces or doubles anything already scheduled, posting or posted.
+ *  9. Carousels (owner, Dec 21 2026: "one carousel and one reel" a day, independently): their OWN lane, never counted as the day's reel:
+ *     one checked carousel a day on Instagram + Facebook at 12:30 IST, in code order; not on a long-form day. */
 const MAIN: P[] = ["youtube", "instagram"];
 const istKey = (iso: string) => new Date(new Date(iso).getTime() + IST * 3600e3).toISOString().slice(0, 10);
 export async function runAutopilot() {
@@ -200,13 +202,14 @@ export async function runAutopilot() {
   const { data: reels } = await admin.from("reels").select("id,code,title,plan_note,hashtags,plan_no,reviewed,stage,kind,source_ref,follows:script->>follows,post_on:script->>post_on").neq("stage", "dropped").order("plan_no");
   const { data: pubs } = await admin.from("publications").select("reel_id,platform,state,scheduled_for,posted_at");
   const { data: ser } = await admin.from("series").select("config").limit(1).maybeSingle();
-  const all = (reels ?? []).filter((r) => r.kind !== "longform");
+  const all = (reels ?? []).filter((r) => r.kind !== "longform" && r.kind !== "carousel");
   const byCode = Object.fromEntries(all.map((r) => [r.code, r]));
   const live = (x: { state: string }) => ["scheduled", "posting", "posted"].includes(x.state);
   const P_ = pubs ?? [];
   const when = (r: { id: string }, p: string) => { const x = P_.find((y) => y.reel_id === r.id && y.platform === p && live(y)); return x ? istKey((x.scheduled_for ?? x.posted_at) as string) : null; };
   const isLf = (id: string) => (reels ?? []).some((r) => r.id === id && r.kind === "longform");
-  const busy = (p: string, key: string) => P_.some((x) => x.platform === p && live(x) && !isLf(x.reel_id) && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === key);
+  const isCar = (id: string) => (reels ?? []).some((r) => r.id === id && r.kind === "carousel");   // carousels never take the reel's slot
+  const busy = (p: string, key: string) => P_.some((x) => x.platform === p && live(x) && !isLf(x.reel_id) && !isCar(x.reel_id) && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === key);
   const untouched = (r: { id: string }) => mains.every((p) => !when(r, p));            // not on any main platform yet
   // rule 2: the test queue, in order
   const exps = ((ser?.config ?? {}) as { experiments?: Record<string, { post_queue?: string[] }> }).experiments ?? {};
@@ -292,13 +295,13 @@ export async function runAutopilot() {
     // ---- Facebook: (a) the day's reel, same evening as YouTube/Instagram; (b) the backlog of reels already live elsewhere,
     //      1 a day at 11:00 IST until Facebook has caught up (owner, Nov 27 2026: "Facebook must catch up") ----
     if (platforms.includes("facebook")) {
-      const fbOn = (k: string) => P_.filter((x) => x.platform === "facebook" && live(x) && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === k);
+      const fbOn = (k: string) => P_.filter((x) => x.platform === "facebook" && live(x) && !isCar(x.reel_id) && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === k);
       const schedFb = async (r: { id: string; code: string }, at: Date) => {
         const { error } = await admin.from("publications").upsert({ reel_id: r.id, platform: "facebook", state: "scheduled", scheduled_for: at.toISOString(), schedule_options: { privacy: "public" }, scheduled_by: "autopilot", last_error: null }, { onConflict: "reel_id,platform" });
         if (!error) { made.push(`${r.code} facebook ${key} ${at.toISOString().slice(11, 16)}Z`); P_.push({ reel_id: r.id, platform: "facebook", state: "scheduled", scheduled_for: at.toISOString(), posted_at: null }); }
       };
       // (a) the reel YouTube/Instagram get that day
-      const todays = P_.find((x) => MAIN.includes(x.platform as P) && live(x) && !isLf(x.reel_id) && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === key);
+      const todays = P_.find((x) => MAIN.includes(x.platform as P) && live(x) && !isLf(x.reel_id) && !isCar(x.reel_id) && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === key);
       const tr = todays && all.find((r) => r.id === todays.reel_id);
       if (tr && tr.reviewed && !when(tr, "facebook")) { const at = await bestHourOn("facebook", day); if (at) await schedFb(tr, at); }
       // (b) backlog: oldest first, reels already POSTED on YouTube or Instagram, at most 1 extra a day (owner: one is enough)
@@ -309,6 +312,18 @@ export async function runAutopilot() {
         if (fbOn(key).some((x) => Math.abs(new Date(x.scheduled_for as string).getTime() - at.getTime()) < 60 * 60e3)) continue;
         const back = all.find((r) => r.reviewed && !when(r, "facebook") && mains.some((p) => P_.some((x) => x.reel_id === r.id && x.platform === p && x.state === "posted")));
         if (back) await schedFb(back, at);
+      }
+    }
+    // ---- carousels: their own lane (rule 9), Instagram + Facebook at 12:30 IST, one a day, never on a long-form day ----
+    const carOn = (k: string) => P_.some((x) => live(x) && isCar(x.reel_id) && x.platform === "instagram" && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === k);
+    const carP = (["instagram", "facebook"] as P[]).filter((p) => platforms.includes(p));
+    if (carP.includes("instagram") && !carOn(key) && !lfDay(key) && !lfReserved.has(key)) {
+      const car = (reels ?? []).filter((r) => r.kind === "carousel" && r.reviewed && r.stage !== "published" && carP.every((p) => !when(r, p)) && (!r.post_on || r.post_on === key))
+        .sort((a, b) => a.code.localeCompare(b.code))[0];
+      const at = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 12, 30) - IST * 3600e3);
+      if (car && at.getTime() > Date.now() + 30 * 60e3) for (const p of carP) {
+        const { error } = await admin.from("publications").upsert({ reel_id: car.id, platform: p, state: "scheduled", scheduled_for: at.toISOString(), schedule_options: {}, scheduled_by: "autopilot", last_error: null }, { onConflict: "reel_id,platform" });
+        if (!error) { made.push(`${car.code} ${p} (carousel) ${key} 07:00Z`); P_.push({ reel_id: car.id, platform: p, state: "scheduled", scheduled_for: at.toISOString(), posted_at: null }); }
       }
     }
   }

@@ -268,7 +268,8 @@ Deno.serve(async (req) => {
             const live = new Set((liveElsewhere ?? []).map((x) => x.reel_id));
             for (const o of (others ?? []) as unknown as { id: string; reel_id: string; platform: string; reels: { code: string; kind: string } }[]) {
               if (o.reels.kind === "longform" || live.has(o.reel_id)) continue;
-              await admin.from("publications").update({ state: "todo", scheduled_for: null, scheduled_by: null, notes: `released ${dayKey}: owner scheduled ${me?.kind === "longform" ? "a long-form video" : "another reel"} that day` }).eq("id", o.id);
+              if ((o.reels.kind === "carousel") !== (me?.kind === "carousel")) continue;   // reels and carousels are separate lanes (one of each a day)
+              await admin.from("publications").update({ state: "todo", scheduled_for: null, scheduled_by: null, notes: `released ${dayKey}: owner scheduled ${me?.kind === "longform" ? "a long-form video" : me?.kind === "carousel" ? "another carousel" : "another reel"} that day` }).eq("id", o.id);
               released.push(`${o.reels.code} ${o.platform}`);
             }
           }
