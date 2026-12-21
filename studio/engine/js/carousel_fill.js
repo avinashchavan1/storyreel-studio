@@ -24,7 +24,7 @@ const theme = (o) => { const th = { pals: o.pals, css: o.css };
   return th; };
 
 // 1 DESI POSTER: Teko (Indian film-poster condensed caps) + Eczar (Indian serif). Full-bleed photo, deep colour rising from the bottom.
-const desi = theme({
+const DESI = {
   pals: { saffron: { a: '#ff8a00', d: '#160800', tb: '#ff8a00', tt: '#160800', ta: '#ffffff' }, peacock: { a: '#18c5c0', d: '#001a1c', tb: '#0b6f72', tt: '#ffffff', ta: '#ffd35a' }, crimson: { a: '#ff3d4f', d: '#170206', tb: '#b3122a', tt: '#ffffff', ta: '#ffd35a' }, indigo: { a: '#8f9cff', d: '#05061a', tb: '#2c3192', tt: '#ffffff', ta: '#ffd35a' } },
   css: () => `.z{color:var(--t,#fff)}.kk{font:600 .5em teko;letter-spacing:.2em;text-transform:uppercase;color:var(--a)}.hw{font:700 3.6em/.78 teko;text-transform:uppercase;margin-top:.12em}.hv{font-size:2.6em}
     .hw em,.ln em,.ln b,.ln2 b{color:var(--a);font-style:normal}.ln{font:600 1em/1.2 eczar;margin-top:.3em}.ln2{font:500 .8em/1.25 eczar;margin-top:.3em}.bxw{margin-top:.55em}
@@ -36,7 +36,18 @@ const desi = theme({
   photo: (c, s, i, w, t) => `${PH(c, s)}<div style="position:absolute;inset:0;background:linear-gradient(180deg,#0006 0%,#0000 18%,#0000 32%,color-mix(in srgb,var(--d) 88%,transparent) 62%,var(--d) 100%)"></div>${top(c, s, i, 'tp')}${Z({ top: t === 'verse' ? 380 : 560, h: t === 'verse' ? 860 : 680, v: 'bottom', max: 70, html: w })}${i ? hdl(c, 'hd') : ''}`,
   type: (c, s, i, w) => `<div style="position:absolute;inset:0;--t:var(--tt);--a:var(--ta);--d:var(--tb);background:radial-gradient(ellipse at 20% 0%,#ffffff30,#0000 55%),var(--tb)">
     <div style="position:absolute;right:-60px;bottom:-230px;font:700 1150px/1 teko;color:transparent;-webkit-text-stroke:5px color-mix(in srgb,var(--tt) 18%,transparent)">${n2(i)}</div>${top(c, s, i, 'tp')}${Z({ top: 150, h: 1060, v: 'center', max: 84, html: w })}${hdl(c, 'hd')}</div>`,
-});
+};
+const desi = theme(DESI);
+
+// 1b DESI ART (Dec 21 2026): Desi Poster tuned for painted images (oil painting / graphic novel). Same layout and fonts;
+// deep, rich scripture colours instead of flat bright fields, a warm lamp-glow on text slides, gold for the Devanagari and highlights.
+const ART = { saffron: { a: '#ff9a1f', d: '#1a0a02', tb: '#8f3800', tt: '#fff3e2', ta: '#ffd35a' }, peacock: { a: '#2fd0c0', d: '#021819', tb: '#0b4648', tt: '#f0fffd', ta: '#ffd35a' },
+  crimson: { a: '#ff4d58', d: '#1a0306', tb: '#690a18', tt: '#fff1f1', ta: '#ffd35a' }, indigo: { a: '#9fabff', d: '#05061a', tb: '#1e1c5c', tt: '#f2f2ff', ta: '#ffd35a' } };
+const artType = (c, s, i, w) => `<div style="position:absolute;inset:0;--t:var(--tt);--a:var(--ta);--d:var(--tb);background:radial-gradient(ellipse 90% 60% at 50% 0%,#ffc85a40,#0000 70%),radial-gradient(ellipse at 50% 120%,#0008,#0000 60%),var(--tb)">
+    <div style="position:absolute;right:-60px;bottom:-230px;font:700 1150px/1 teko;color:transparent;-webkit-text-stroke:5px color-mix(in srgb,var(--ta) 22%,transparent)">${n2(i)}</div>${top(c, s, i, 'tp')}${Z({ top: 150, h: 1060, v: 'center', max: 84, html: w })}${hdl(c, 'hd')}</div>`;
+const desiart = theme({ ...DESI, pals: ART, type: artType });
+// 1c DESI ART SERIF: the same, with Rozha One (Indian display serif) for the big words, closer to the oil-painting look.
+const desiserif = theme({ ...DESI, pals: ART, type: artType, css: () => DESI.css() + `.hw{font:400 2.9em/.95 rozha-one;text-transform:none}.hv{font-size:2.1em}.cw{font:400 3.1em/1 rozha-one;text-transform:none}.cr b{font:400 1.5em/1 rozha-one;text-transform:none}` });
 
 // 2 ROYAL: Rozha One (Indian high-contrast display serif) + Eczar. Photo panel on top, a gold triple rule, deep royal colour below.
 const royal = theme({
@@ -138,4 +149,4 @@ const storybook = theme({
   type: (c, s, i, w) => `<div style="position:absolute;inset:0;background:var(--p)"></div><div style="position:absolute;right:-20px;top:-120px;font:400 1150px/1 gloock;color:color-mix(in srgb,var(--a) 11%,transparent)">${c.esc((s.word || 'A')[0])}</div><div style="color:var(--k)">${top(c, s, i, 'tp')}</div>${Z({ top: 150, h: 1060, v: 'center', max: 84, html: w })}${hdl(c, 'hd')}`,
 });
 
-module.exports = { desi, royal, magazine, bold, fashion, stadium, sticker, storybook };
+module.exports = { desi, desiart, desiserif, royal, magazine, bold, fashion, stadium, sticker, storybook };
