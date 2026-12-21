@@ -12,11 +12,11 @@ const Z = (o) => `<div class="z" data-fit data-h="${o.h}" data-top="${o.top}" da
 // The words of each slide, in em units, so a zone scales them together.
 const words = {
   hook: (c, s) => `<div class="kk">${c.esc(c.C.tag || 'Myth vs Text')}</div><div class="hw" data-fitw>${c.rich(s.word)}</div><div class="ln">${c.rich(s.the)}</div>${s.box ? `<div class="bxw"><span class="bx">${c.richb(s.box)}&nbsp;→</span></div>` : ''}`,
-  text: (c, s) => `<div class="kk">${c.esc(s.chapter || '')}</div><div class="hw" data-fitw>${c.rich(s.word || '')}</div><div class="ln">${c.richb(s.big || '')}</div>${(s.text || []).map((t) => `<div class="ln2">${c.richb(t)}</div>`).join('')}${s.circles ? `<div class="cr">${s.circles.map(([t, b]) => `<div><span>${c.esc(t)}</span><b>${c.esc(b)}</b></div>`).join('')}</div>` : ''}${s.ref ? `<div class="rf">${c.esc(s.ref)}</div>` : ''}${s.box ? `<div class="bxw"><span class="bx">${c.richb(s.box)}</span></div>` : ''}`,
-  verse: (c, s) => `<div class="kk">${c.esc(s.chapter || '')}</div><div class="hw hv" data-fitw>${c.rich(s.word || '')}</div><div class="rf">${c.esc(s.source)} · ${c.esc(s.ref)}</div><div class="dv">${s.lines.map(c.esc).join('<br>')}</div><div class="en">${c.esc(s.en)}</div><div class="bxw"><span class="bx">${c.richb(s.meaning)}</span></div>`,
+  text: (c, s) => `<div class="kk ch">${c.esc(s.chapter || '')}</div><div class="hw" data-fitw>${c.rich(s.word || '')}</div><div class="ln">${c.richb(s.big || '')}</div>${(s.text || []).map((t) => `<div class="ln2">${c.richb(t)}</div>`).join('')}${s.circles ? `<div class="cr">${s.circles.map(([t, b]) => `<div><span>${c.esc(t)}</span><b>${c.esc(b)}</b></div>`).join('')}</div>` : ''}${s.ref ? `<div class="rf">${c.esc(s.ref)}</div>` : ''}${s.box ? `<div class="bxw"><span class="bx">${c.richb(s.box)}</span></div>` : ''}`,
+  verse: (c, s) => `<div class="kk ch">${c.esc(s.chapter || '')}</div><div class="hw hv" data-fitw>${c.rich(s.word || '')}</div><div class="rf">${c.esc(s.source)} · ${c.esc(s.ref)}</div><div class="dv">${s.lines.map(c.esc).join('<br>')}</div><div class="en">${c.esc(s.en)}</div><div class="bxw"><span class="bx">${c.richb(s.meaning)}</span></div>`,
   cta: (c, s) => `<div class="ln">${c.richb(s.big || '')}</div><div class="kk" style="margin-top:.9em">${c.esc(s.comment_lead || 'Comment')}</div><div class="cw" data-fitw>${c.esc(s.word_cta)}</div><div class="q">${c.esc(s.question || '')}</div>`,
 };
-const top = (c, s, i, cls) => `<div class="${cls}" style="position:absolute;top:46px;left:64px;right:64px;display:flex;justify-content:space-between;z-index:2"><span>${i ? `${n2(i)} · ${c.esc(s.chapter || '')}` : c.esc(c.C.brand || '')}</span><span>${i + 1}/${c.C.slides.length}</span></div>`;
+const top = (c, s, i, cls) => `<div class="${cls}" style="position:absolute;top:46px;left:64px;right:64px;display:flex;justify-content:space-between;z-index:2"><span>${i ? `<span class="num">${n2(i)} · ${c.esc(s.chapter || '')}</span>` : c.esc(c.C.brand || '')}</span><span class="num">${i + 1}/${c.C.slides.length}</span></div>`;
 const hdl = (c, cls) => `<div class="${cls}" style="position:absolute;left:64px;bottom:44px">${c.esc(c.C.handle || '')}</div>`;
 const theme = (o) => { const th = { pals: o.pals, css: o.css };
   th.frame = (c, i, n, inner) => `<div style="position:absolute;inset:0;${vars(pal(th, c))}">${inner}</div>`;
@@ -44,10 +44,12 @@ const desi = theme(DESI);
 const ART = { saffron: { a: '#ff9a1f', d: '#1a0a02', tb: '#8f3800', tt: '#fff3e2', ta: '#ffd35a' }, peacock: { a: '#2fd0c0', d: '#021819', tb: '#0b4648', tt: '#f0fffd', ta: '#ffd35a' },
   crimson: { a: '#ff4d58', d: '#1a0306', tb: '#690a18', tt: '#fff1f1', ta: '#ffd35a' }, indigo: { a: '#9fabff', d: '#05061a', tb: '#1e1c5c', tt: '#f2f2ff', ta: '#ffd35a' } };
 const artType = (c, s, i, w) => `<div style="position:absolute;inset:0;--t:var(--tt);--a:var(--ta);--d:var(--tb);background:radial-gradient(ellipse 90% 60% at 50% 0%,#ffc85a40,#0000 70%),radial-gradient(ellipse at 50% 120%,#0008,#0000 60%),var(--tb)">
-    <div style="position:absolute;right:-60px;bottom:-230px;font:700 1150px/1 teko;color:transparent;-webkit-text-stroke:5px color-mix(in srgb,var(--ta) 22%,transparent)">${n2(i)}</div>${top(c, s, i, 'tp')}${Z({ top: 150, h: 1060, v: 'center', max: 84, html: w })}${hdl(c, 'hd')}</div>`;
-const desiart = theme({ ...DESI, pals: ART, type: artType });
+    <div class="num" style="position:absolute;right:-60px;bottom:-230px;font:700 1150px/1 teko;color:transparent;-webkit-text-stroke:5px color-mix(in srgb,var(--ta) 22%,transparent)">${n2(i)}</div>${top(c, s, i, 'tp')}${Z({ top: 150, h: 1060, v: 'center', max: 84, html: w })}${hdl(c, 'hd')}</div>`;
+// No slide numbers on Desi Art (owner, Dec 21 2026: "don't put any numbers, say 1/7 or two of seven"): counter, chapter labels and the big numeral hidden.
+const NONUM = '.num,.ch{display:none!important}';
+const desiart = theme({ ...DESI, pals: ART, type: artType, css: () => DESI.css() + NONUM });
 // 1c DESI ART SERIF: the same, with Rozha One (Indian display serif) for the big words, closer to the oil-painting look.
-const desiserif = theme({ ...DESI, pals: ART, type: artType, css: () => DESI.css() + `.hw{font:400 2.9em/.95 rozha-one;text-transform:none}.hv{font-size:2.1em}.cw{font:400 3.1em/1 rozha-one;text-transform:none}.cr b{font:400 1.5em/1 rozha-one;text-transform:none}` });
+const desiserif = theme({ ...DESI, pals: ART, type: artType, css: () => DESI.css() + NONUM + `.hw{font:400 2.9em/.95 rozha-one;text-transform:none}.hv{font-size:2.1em}.cw{font:400 3.1em/1 rozha-one;text-transform:none}.cr b{font:400 1.5em/1 rozha-one;text-transform:none}` });
 
 // 2 ROYAL: Rozha One (Indian high-contrast display serif) + Eczar. Photo panel on top, a gold triple rule, deep royal colour below.
 const royal = theme({
