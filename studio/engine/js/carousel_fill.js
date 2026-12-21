@@ -5,8 +5,8 @@
 const pal = (th, c) => th.pals[c.C.palette] || Object.values(th.pals)[0];
 const vars = (p) => Object.entries(p).map(([k, v]) => `--${k}:${v}`).join(';');
 const n2 = (i) => String(i + 1).padStart(2, '0');
-const PH = (c, s, css = '') => s.bg ? `<img src="${c.pic(s.bg)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${s.bg_pos || '50% 50%'};${css}">` : '';
-const IMG = (c, s, css = '') => `<img src="${c.pic(s.bg)}" style="width:100%;height:100%;object-fit:cover;object-position:${s.bg_pos || '50% 50%'};display:block;${css}">`;
+const PH = (c, s, css = '') => s.bg ? `<img src="${c.pic(s.bg)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${s.bg_pos || '50% 50%'};${css};${s.bg_css || ''}">` : '';
+const IMG = (c, s, css = '') => `<img src="${c.pic(s.bg)}" style="width:100%;height:100%;object-fit:cover;object-position:${s.bg_pos || '50% 50%'};display:block;${css};${s.bg_css || ''}">`;
 const Z = (o) => `<div class="z" data-fit data-h="${o.h}" data-top="${o.top}" data-max="${o.max || 72}" data-v="${o.v || 'top'}" style="position:absolute;left:${o.l ?? 64}px;right:${o.r ?? 64}px;top:${o.top}px;${o.st || ''}">${o.html}</div>`;
 
 // The words of each slide, in em units, so a zone scales them together.
