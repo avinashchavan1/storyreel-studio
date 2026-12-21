@@ -77,7 +77,7 @@ export default function ReelDetail() {
 }
 
 // a carousel's slides, swipeable like on Instagram (4:5), with a counter
-function Slides({ slides }: { slides: FileRow[] }) {
+export function Slides({ slides }: { slides: FileRow[] }) {
   const [i, setI] = useState(0);
   if (!slides.length) return <div className="grid aspect-[4/5] w-full place-items-center rounded-2xl border border-dashed border-white/10 text-sm text-ink-soft">No slides yet</div>;
   return (

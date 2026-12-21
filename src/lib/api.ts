@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MEDIA_BUCKET, supabase } from "./supabase";
 import type { Activity, Channel, Character, Claim, Doc, FileRow, Location, Publication, Reel, Series, Stage } from "./types";
 
-async function must<T>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
+export async function must<T>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await p;
   if (error) throw new Error(error.message);
   return data as T;

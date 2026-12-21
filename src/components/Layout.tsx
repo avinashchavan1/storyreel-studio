@@ -24,6 +24,7 @@ export const HUBS: Hub[] = [
     { to: "/reels", label: "Board", icon: Clapperboard, also: /^\/reels\// },
     { to: "/timeline", label: "Calendar", icon: CalendarRange },
     { to: "/plan", label: "Up next", icon: ListOrdered },
+    { to: "/carousels", label: "Carousels", icon: GalleryHorizontal },
     { to: "/ideas", label: "Ideas", icon: Lightbulb } ] },
   { key: "analytics", label: "Analytics", icon: BarChart3, pages: [
     { to: "/analytics", label: "Overview", icon: TrendingUp },
