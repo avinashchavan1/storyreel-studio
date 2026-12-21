@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { FileSearch, Activity, BadgeCheck, BarChart3, BookOpen, CalendarRange, Clapperboard, Home, Inbox, KanbanSquare, Library, Lightbulb, ListOrdered, LogOut, MonitorPlay, Plug, Radar, Settings, TrendingUp, Users, type LucideIcon } from "lucide-react";
+import { Activity, BadgeCheck, GalleryHorizontal, BarChart3, BookOpen, CalendarRange, Clapperboard, Home, Inbox, KanbanSquare, Library, Lightbulb, ListOrdered, LogOut, MonitorPlay, Plug, Radar, Settings, TrendingUp, Users, type LucideIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { setPeerLayer } from "../lib/bestTime";
@@ -28,7 +28,6 @@ export const HUBS: Hub[] = [
   { key: "analytics", label: "Analytics", icon: BarChart3, pages: [
     { to: "/analytics", label: "Overview", icon: TrendingUp },
     { to: "/stats", label: "Reel stats", icon: BarChart3 },
-    { to: "/analysis", label: "Analysis", icon: FileSearch },
     { to: "/best-time", label: "Best time", icon: Radar } ] },
   { key: "library", label: "Library", icon: Library, pages: [
     { to: "/longform", label: "Long-form", icon: MonitorPlay },
@@ -36,7 +35,8 @@ export const HUBS: Hub[] = [
     { to: "/profiles", label: "Profiles", icon: BadgeCheck } ] },
   { key: "settings", label: "Settings", icon: Settings, pages: [
     { to: "/settings", label: "Connections & team", icon: Plug },
-    { to: "/docs", label: "Style & docs", icon: BookOpen, also: /^\/docs\// } ] },
+    { to: "/docs", label: "Style & docs", icon: BookOpen, also: /^\/docs\// },
+    { to: "/carousel-styles", label: "Carousel styles", icon: GalleryHorizontal } ] },
 ];
 const matches = (p: Page, path: string) => (p.end ? path === p.to : path === p.to || path.startsWith(p.to + "/")) || !!p.also?.test(path);
 export const hubOf = (path: string) => HUBS.find((h) => h.pages.some((p) => matches(p, path))) ?? HUBS[0];

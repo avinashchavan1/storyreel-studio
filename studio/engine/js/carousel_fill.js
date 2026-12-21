@@ -11,7 +11,7 @@ const Z = (o) => `<div class="z" data-fit data-h="${o.h}" data-top="${o.top}" da
 
 // The words of each slide, in em units, so a zone scales them together.
 const words = {
-  hook: (c, s) => `<div class="kk">${c.esc(c.C.tag || 'Myth vs Text')}</div><div class="hw" data-fitw>${c.rich(s.word)}</div><div class="ln">${c.rich(s.the)}</div>${s.box ? `<div class="bxw"><span class="bx">${c.richb(s.box)} →</span></div>` : ''}`,
+  hook: (c, s) => `<div class="kk">${c.esc(c.C.tag || 'Myth vs Text')}</div><div class="hw" data-fitw>${c.rich(s.word)}</div><div class="ln">${c.rich(s.the)}</div>${s.box ? `<div class="bxw"><span class="bx">${c.richb(s.box)}&nbsp;→</span></div>` : ''}`,
   text: (c, s) => `<div class="kk">${c.esc(s.chapter || '')}</div><div class="hw" data-fitw>${c.rich(s.word || '')}</div><div class="ln">${c.richb(s.big || '')}</div>${(s.text || []).map((t) => `<div class="ln2">${c.richb(t)}</div>`).join('')}${s.circles ? `<div class="cr">${s.circles.map(([t, b]) => `<div><span>${c.esc(t)}</span><b>${c.esc(b)}</b></div>`).join('')}</div>` : ''}${s.ref ? `<div class="rf">${c.esc(s.ref)}</div>` : ''}${s.box ? `<div class="bxw"><span class="bx">${c.richb(s.box)}</span></div>` : ''}`,
   verse: (c, s) => `<div class="kk">${c.esc(s.chapter || '')}</div><div class="hw hv" data-fitw>${c.rich(s.word || '')}</div><div class="rf">${c.esc(s.source)} · ${c.esc(s.ref)}</div><div class="dv">${s.lines.map(c.esc).join('<br>')}</div><div class="en">${c.esc(s.en)}</div><div class="bxw"><span class="bx">${c.richb(s.meaning)}</span></div>`,
   cta: (c, s) => `<div class="ln">${c.richb(s.big || '')}</div><div class="kk" style="margin-top:.9em">${c.esc(s.comment_lead || 'Comment')}</div><div class="cw" data-fitw>${c.esc(s.word_cta)}</div><div class="q">${c.esc(s.question || '')}</div>`,
@@ -25,7 +25,7 @@ const theme = (o) => { const th = { pals: o.pals, css: o.css };
 
 // 1 DESI POSTER: Teko (Indian film-poster condensed caps) + Eczar (Indian serif). Full-bleed photo, deep colour rising from the bottom.
 const desi = theme({
-  pals: { saffron: { a: '#ff8a00', d: '#160800', tb: '#ff8a00', tt: '#160800', ta: '#ffffff' }, peacock: { a: '#18c5c0', d: '#001a1c', tb: '#0b6f72', tt: '#ffffff', ta: '#ffd35a' }, crimson: { a: '#ff3d4f', d: '#170206', tb: '#b3122a', tt: '#ffffff', ta: '#ffd35a' } },
+  pals: { saffron: { a: '#ff8a00', d: '#160800', tb: '#ff8a00', tt: '#160800', ta: '#ffffff' }, peacock: { a: '#18c5c0', d: '#001a1c', tb: '#0b6f72', tt: '#ffffff', ta: '#ffd35a' }, crimson: { a: '#ff3d4f', d: '#170206', tb: '#b3122a', tt: '#ffffff', ta: '#ffd35a' }, indigo: { a: '#8f9cff', d: '#05061a', tb: '#2c3192', tt: '#ffffff', ta: '#ffd35a' } },
   css: () => `.z{color:var(--t,#fff)}.kk{font:600 .5em teko;letter-spacing:.2em;text-transform:uppercase;color:var(--a)}.hw{font:700 3.6em/.78 teko;text-transform:uppercase;margin-top:.12em}.hv{font-size:2.6em}
     .hw em,.ln em,.ln b,.ln2 b{color:var(--a);font-style:normal}.ln{font:600 1em/1.2 eczar;margin-top:.3em}.ln2{font:500 .8em/1.25 eczar;margin-top:.3em}.bxw{margin-top:.55em}
     .bx{display:inline-block;background:var(--a);color:var(--d);font:600 .9em/1 teko;text-transform:uppercase;padding:.18em .45em .06em;letter-spacing:.02em}.bx b{font-weight:700}

@@ -8,6 +8,7 @@ import "./index.css";
 import Dashboard from "./pages/Dashboard";
 import Home from "./pages/Home";
 import Docs from "./pages/Docs";
+import CarouselStyles from "./pages/CarouselStyles";
 import Ideas from "./pages/Ideas";
 import Longform from "./pages/Longform";
 import Plan from "./pages/Plan";
@@ -18,7 +19,6 @@ import SettingsPage from "./pages/Settings";
 import Timeline from "./pages/Timeline";
 import World from "./pages/World";
 import Stats from "./pages/Stats";
-import Analysis from "./pages/Analysis";
 import ForYou from "./pages/ForYou";
 import Timing from "./pages/Timing";
 import { WorkPage } from "./components/WorkBar";
@@ -48,7 +48,6 @@ createRoot(document.getElementById("root")!).render(
               <Route path="analytics" element={<Dashboard />} />
               <Route path="timeline" element={<Timeline />} />
               <Route path="stats" element={<Stats />} />
-              <Route path="analysis" element={<Analysis />} />
               <Route path="for-you" element={<ForYou />} />
               <Route path="actions" element={<Navigate to="/for-you" replace />} />
               <Route path="best-time" element={<Timing />} />
@@ -63,6 +62,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="docs" element={<Docs />} />
               <Route path="docs/:slug" element={<Docs />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="carousel-styles" element={<CarouselStyles />} />
               <Route path="live" element={<WorkPage />} />
               <Route path="work" element={<Navigate to="/live" replace />} />
               <Route path="*" element={<div className="py-20 text-center">Page not found.</div>} />
