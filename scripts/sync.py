@@ -58,6 +58,7 @@ upsert("docs", [{"series_id": sid, "slug": slug, "title": t, "kind": kind, "body
     ("style-guide", "Studio style guide", "style_guide", os.path.join(SER, "STYLE_GUIDE.md") if os.path.exists(os.path.join(SER, "STYLE_GUIDE.md")) else os.path.join(ST, "STYLE_GUIDE.md"), None),   # a series may ship its own guide
     ("make-reel-skill", "make-reel workflow", "skill", os.path.join(ST, ".claude/skills/make-reel/SKILL.md"), None),
     ("studio-readme", "Studio engine README", "readme", os.path.join(ST, "README.md"), None),
+    *([("carousel-rules", "Carousel rules", "style_guide", os.path.join(ST, "CAROUSEL_RULES.md"), None)] if os.path.exists(os.path.join(ST, "CAROUSEL_RULES.md")) else []),
     ("plan", C["series"]["name"] + " — the plan", "plan", os.path.join(SER, sj.get("plan_file", "PLAN.md")), SID)]], "slug")
 # plan rows
 KIND = {"M": "myth_buster", "R": "reveal", "D": "dialogue"}; rows = []
