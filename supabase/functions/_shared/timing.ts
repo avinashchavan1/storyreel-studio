@@ -190,7 +190,8 @@ async function bestHourOn(p: P, dateIst: Date, minLeadH = 2) {
  *  7. Long-form: an approved full-length video on YouTube, Sunday 11:00 IST, at most one a week (doesn't take the reel's slot).
  *  8. Never moves, replaces or doubles anything already scheduled, posting or posted.
  *  9. Carousels (owner, Dec 21 2026: "one carousel and one reel" a day, independently): their OWN lane, never counted as the day's reel:
- *     one checked carousel a day on Instagram + Facebook at 12:30 IST, in code order; not on a long-form day. */
+ *     one checked carousel a day on Instagram + Facebook, in code order; not on a long-form day; each platform's carousel at least
+ *     12 h from every reel on that platform (owner, Dec 21 2026), at the time farthest from them. */
 const MAIN: P[] = ["youtube", "instagram"];
 const istKey = (iso: string) => new Date(new Date(iso).getTime() + IST * 3600e3).toISOString().slice(0, 10);
 export async function runAutopilot() {
@@ -314,17 +315,41 @@ export async function runAutopilot() {
         if (back) await schedFb(back, at);
       }
     }
-    // ---- carousels: their own lane (rule 9), Instagram + Facebook at 12:30 IST, one a day, never on a long-form day ----
-    const carOn = (k: string) => P_.some((x) => live(x) && isCar(x.reel_id) && x.platform === "instagram" && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === k);
-    const carP = (["instagram", "facebook"] as P[]).filter((p) => platforms.includes(p));
-    if (carP.includes("instagram") && !carOn(key) && !lfDay(key) && !lfReserved.has(key)) {
-      const car = (reels ?? []).filter((r) => r.kind === "carousel" && r.reviewed && r.stage !== "published" && carP.every((p) => !when(r, p)) && (!r.post_on || r.post_on === key))
+  }
+  // ---- carousels: their own lane (rule 9), after every reel is placed. Owner, Dec 21 2026: "minimum 12 hr of gap" from the reels:
+  //      each platform's carousel sits at least 12 h from every reel on THAT platform (Instagram from Instagram reels, Facebook from
+  //      Facebook reels), at the time farthest from them (07:00-23:30 IST, 30-min steps); a day with no such time gets no carousel.
+  //      A scheduled carousel that a reel has since landed within 12 h of is released and placed again. Never on a long-form day. ----
+  const GAP = 12 * 3600e3;
+  const tOf = (x: { scheduled_for: string | null; posted_at: string | null }) => new Date((x.scheduled_for ?? x.posted_at) as string).getTime();
+  const reelTimes = (p: string) => P_.filter((x) => x.platform === p && live(x) && !isCar(x.reel_id) && (x.scheduled_for ?? x.posted_at)).map(tOf);
+  const clear = (p: string, t: number) => reelTimes(p).every((r) => Math.abs(r - t) >= GAP);
+  for (const x of P_) if (x.state === "scheduled" && isCar(x.reel_id) && x.scheduled_for && !clear(x.platform, tOf(x)) && tOf(x) > Date.now() + 15 * 60e3) {
+    const { error } = await admin.from("publications").update({ state: "todo", scheduled_for: null, scheduled_by: null, notes: "released: a reel is within 12 h (carousel gap rule)" }).eq("reel_id", x.reel_id).eq("platform", x.platform).eq("state", "scheduled");
+    if (!error) { x.state = "todo"; notes.push(`${(reels ?? []).find((r) => r.id === x.reel_id)?.code} ${x.platform}: carousel released, a reel is within 12 h`); }
+  }
+  const carP = (["instagram", "facebook"] as P[]).filter((p) => platforms.includes(p));
+  const lfOn = (k: string) => P_.some((x) => live(x) && isLf(x.reel_id) && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === k);
+  for (let i = 0; i < (ap.days_ahead ?? 7); i++) {
+    const day = new Date(Date.UTC(todayIst.getUTCFullYear(), todayIst.getUTCMonth(), todayIst.getUTCDate() + i));
+    const key = day.toISOString().slice(0, 10);
+    if (!postDays.includes(day.getUTCDay()) || lfOn(key) || lfReserved.has(key)) continue;
+    for (const p of carP) {
+      if (P_.some((x) => live(x) && isCar(x.reel_id) && x.platform === p && (x.scheduled_for ?? x.posted_at) && istKey((x.scheduled_for ?? x.posted_at) as string) === key)) continue;
+      const car = (reels ?? []).filter((r) => r.kind === "carousel" && r.reviewed && r.stage !== "published" && !when(r, p) && (!r.post_on || r.post_on === key))
         .sort((a, b) => a.code.localeCompare(b.code))[0];
-      const at = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 12, 30) - IST * 3600e3);
-      if (car && at.getTime() > Date.now() + 30 * 60e3) for (const p of carP) {
-        const { error } = await admin.from("publications").upsert({ reel_id: car.id, platform: p, state: "scheduled", scheduled_for: at.toISOString(), schedule_options: {}, scheduled_by: "autopilot", last_error: null }, { onConflict: "reel_id,platform" });
-        if (!error) { made.push(`${car.code} ${p} (carousel) ${key} 07:00Z`); P_.push({ reel_id: car.id, platform: p, state: "scheduled", scheduled_for: at.toISOString(), posted_at: null }); }
+      if (!car) continue;
+      let at: Date | null = null, best = -Infinity;
+      for (let m = 7 * 60; m <= 23 * 60 + 30; m += 30) {
+        const t = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 0, m) - IST * 3600e3;
+        if (t < Date.now() + 30 * 60e3 || !clear(p, t)) continue;
+        const gap = Math.min(18 * 3600e3, ...reelTimes(p).map((r) => Math.abs(r - t)));
+        const score = gap - Math.abs(m - 10 * 60) * 1e3;   // farthest from the reels; with room to spare, nearest 10:00 IST
+        if (score > best) { best = score; at = new Date(t); }
       }
+      if (!at) { notes.push(`${key}: no ${p} time 12 h clear of the reels, ${car.code} waits`); continue; }
+      const { error } = await admin.from("publications").upsert({ reel_id: car.id, platform: p, state: "scheduled", scheduled_for: at.toISOString(), schedule_options: {}, scheduled_by: "autopilot", last_error: null }, { onConflict: "reel_id,platform" });
+      if (!error) { made.push(`${car.code} ${p} (carousel) ${key} ${at.toISOString().slice(11, 16)}Z`); P_.push({ reel_id: car.id, platform: p, state: "scheduled", scheduled_for: at.toISOString(), posted_at: null }); }
     }
   }
   await admin.from("autopilot").update({ last_run: { at: new Date().toISOString(), scheduled: made, notes } }).eq("id", 1);

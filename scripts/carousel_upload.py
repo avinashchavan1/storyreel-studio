@@ -5,7 +5,7 @@
    - the citation list: the claims of the reel it was made from (the same story, the same verses);
    - every slide as a file of kind 'carousel_slide' (Storage reel-media/<series>/<ID>/<ID>_slide_NN.jpg) + slide 1 as its cover ('thumbnail');
    - stage REVIEW, so it shows in For you. A published carousel is frozen (refused).
-Posting: Instagram CAROUSEL + Facebook multi-photo (scripts/publish_job.py); the autopilot gives carousels their own lane (12:30 IST)."""
+Posting: Instagram CAROUSEL + Facebook multi-photo (scripts/publish_job.py); the autopilot gives carousels their own lane (at least 12 h from that platform's reels)."""
 import hashlib, json, os, subprocess, sys, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from channel import STUDIO, SUPA, series_of   # noqa: E402

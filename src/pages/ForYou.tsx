@@ -35,7 +35,7 @@ export function useForYou() {
       const h = next ? (new Date(next).getTime() - now) / 36e5 : null;
       const lf = r.kind === "longform", car = r.kind === "carousel";
       out.push({ id: `review-${r.code}`, pri: h !== null && h < 72 ? 1 : next || lf ? 2 : 3, icon: Stamp, title: `${car ? "Swipe through" : "Watch"} and approve ${r.code}${lf ? " (full-length video)" : car ? " (carousel)" : ""}: ${r.title}`,   // gone as soon as you press Approve on the reel
-        detail: next ? `Scheduled ${IST(next)}. It won't post until you approve it.` : lf ? "Approve it and it goes to every platform on the next free Sunday at 11:00 AM IST (no short that day)." : car ? "Approve it and Autopilot posts it on Instagram + Facebook at 12:30 PM IST on a day with no other carousel (the reel keeps its evening)." : "Not scheduled yet: approve it and Autopilot gives it a slot.", link: `/reels/${r.code}`, when: next });
+        detail: next ? `Scheduled ${IST(next)}. It won't post until you approve it.` : lf ? "Approve it and it goes to every platform on the next free Sunday at 11:00 AM IST (no short that day)." : car ? "Approve it and Autopilot posts it on Instagram + Facebook on a day with no other carousel, at least 12 hours away from the reels on each platform." : "Not scheduled yet: approve it and Autopilot gives it a slot.", link: `/reels/${r.code}`, when: next });
     }
     // 1b. approved but not on the calendar yet (nothing scheduled or posted anywhere)
     for (const r of reels.data ?? []) {

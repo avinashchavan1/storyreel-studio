@@ -33,14 +33,27 @@ export function bestSlotFor(r: Reel, platforms: Main[], reels: Reel[], pubs: Pub
     }
     return null;
   }
-  if (r.kind === "carousel") {   // own lane (owner, Dec 21 2026: one reel AND one carousel a day): Instagram + Facebook, 12:30 IST, first day with no carousel
+  if (r.kind === "carousel") {   // own lane (owner, Dec 21 2026: one reel AND one carousel a day): Instagram + Facebook, never YouTube.
+    // Owner, Dec 21 2026: "minimum 12 hr of gap": each platform's carousel at least 12 h from every reel on THAT platform, at the time
+    // farthest from them (07:00-23:30 IST, 30-min steps); a day with no such time is skipped.
+    const GAP = 12 * 3600e3;
     const carDays = new Set(pubs.filter((p) => p.reel_id !== r.id && live(p) && kind.get(p.reel_id) === "carousel" && p.platform === "instagram").map(dayOfPub));
     const lfDays = new Set(pubs.filter((p) => live(p) && kind.get(p.reel_id) === "longform").map(dayOfPub));
     const want = (platforms.length ? platforms : (["instagram", "facebook"] as Main[])).filter((p) => p !== "youtube");
+    const reelTimes = (pl: Main) => pubs.filter((p) => p.platform === pl && live(p) && kind.get(p.reel_id) !== "carousel" && (p.state === "posted" ? p.posted_at : p.scheduled_for))
+      .map((p) => new Date((p.state === "posted" ? p.posted_at : p.scheduled_for) as string).getTime());
+    const timeOn = (pl: Main, d: number) => { let at: Date | null = null, best = -Infinity; const rt = reelTimes(pl);
+      for (let m = 7 * 60; m <= 23 * 60 + 30; m += 30) { const t = istDate(d, m / 60);
+        if (t.getTime() < now.getTime() + 30 * 60e3 || rt.some((x) => Math.abs(x - t.getTime()) < GAP)) continue;
+        const score = Math.min(18 * 3600e3, ...rt.map((x) => Math.abs(x - t.getTime()))) - Math.abs(m - 600) * 1e3;
+        if (score > best) { best = score; at = t; } }
+      return at; };
     for (let d = today; d < today + 21; d++) {
-      const at = istDate(d, 12.5);
-      if (at.getTime() < now.getTime() + 30 * 60e3 || carDays.has(d) || lfDays.has(d)) continue;
-      return { day: d, times: Object.fromEntries(want.map((p) => [p, at])), why: `${dayName(d)}: the next day with no carousel · 12:30 (the lunch-break scroll; the reel keeps its evening slot)`, longform: false };
+      if (carDays.has(d) || lfDays.has(d)) continue;
+      const times: Partial<Record<Main, Date>> = {}; let ok = true;
+      for (const p of want) { const t = timeOn(p, d); if (!t) { ok = false; break; } times[p] = t; }
+      if (!ok) continue;
+      return { day: d, times, why: `${dayName(d)}: the next day with no carousel · ${want.map((p) => `${LABEL[p]} ${fmtH(times[p]!)}`).join(", ")}, each at least 12 h from that platform's reels`, longform: false };
     }
     return null;
   }
