@@ -6,7 +6,7 @@
 // Slide types: hook | text | verse | cta. In text, *word* marks the highlighted word.
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const THEMES = { ...require('./carousel_themes'), ...require('./carousel_styles') };
+const THEMES = { ...require('./carousel_themes'), ...require('./carousel_styles'), ...require('./carousel_fill') };
 const REEL = path.resolve(process.env.REEL || process.argv[2]);
 const ENGINE = path.dirname(__dirname), FONTS = path.join(ENGINE, 'fonts'), PHOTOS = path.join(path.dirname(ENGINE), 'assets', 'photos');
 const C = JSON.parse(fs.readFileSync(path.join(REEL, 'src', 'carousel.json'), 'utf8'));
@@ -45,6 +45,15 @@ ${fs.readdirSync(FONTS).filter((f) => f.endsWith('.woff2')).map((f) => { const m
     const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><div class="s">${TH.frame(ctx, i, N, inner, s)}</div></body></html>`;
     const tmp = path.join(out, '_slide.html'); fs.writeFileSync(tmp, html);
     await page.goto(url(tmp)); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(150);
+    await page.evaluate(() => {   // data-fit: grow the block's font-size (children in em) until it fills data-h px and its width
+      for (const el of document.querySelectorAll('[data-fit]')) {
+        const H = +el.dataset.h, ok = () => el.scrollHeight <= H && el.scrollWidth <= el.clientWidth + 1;
+        let lo = +el.dataset.min || 14, hi = +el.dataset.max || 90;
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; el.style.fontSize = m + 'px'; if (ok()) lo = m; else hi = m; }
+        el.style.fontSize = lo + 'px';
+        el.querySelectorAll('[data-fitw]').forEach((w) => { let f = parseFloat(getComputedStyle(w).fontSize); while (w.scrollWidth > w.clientWidth + 1 && f > 10) { f *= 0.97; w.style.fontSize = f + 'px'; } });
+        const v = el.dataset.v, t = +el.dataset.top; if (v === 'center') el.style.top = (t + (H - el.offsetHeight) / 2) + 'px'; if (v === 'bottom') el.style.top = (t + H - el.offsetHeight) + 'px';
+      } });
     const bad = await page.evaluate(() => { const r = [], bs = [...document.querySelectorAll('.b')].map((b) => b.getBoundingClientRect());
       bs.forEach((b, k) => { if (b.bottom > 1350 - 100 || b.top < 100) r.push(`block ${k + 1} runs into the header/footer`);
         bs.forEach((o, j) => { if (j > k && b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom) r.push(`blocks ${k + 1} and ${j + 1} overlap`); }); });
