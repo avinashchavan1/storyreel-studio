@@ -40,7 +40,10 @@ S = `series/<series id>` (channel.json → series.id); R = `S/reels/<ID>`. Keep 
   spoken in the CTA shot right before FOLLOW/SUBSCRIBE (≤ 3 s). Take the bank idea's prompt, or the next type in series.json →
   experiments.engage_prompt.rotation (question, comment_word, debate, share, save; reply when a viewer's question became the reel).
   Debate prompts stay fair and text-grounded; never mock a tradition. Save/share reels: give a reason to keep or send it (a list, the verse).
-- `python3 make_reel.py check R` must pass. Length: estimate × ~1.5 is closer to the real narrator pace; if the real total goes far past 120 s,
+- **Write to length BEFORE recording (owner, Dec 22 2026: "keep all in mind and then write the script so you don't have to take too many takes"):** our narrator runs
+  ~0.445 s per Hindi word in shorts (0.5 in full reels), so a short under 60 s is ≈ 130 words in all (hook + series line + story + question + FOLLOW).
+  Count the words, apply every rule (hook, mid-reel line, two-choice question, CTA), and record ONCE; `check` prints the real-pace estimate and ⏱ if a short is too long.
+- `python3 make_reel.py check R` must pass. Length: the real-pace estimate is what counts; if the real total goes far past 120 s,
   propose splitting into two parts (`follows`), don't cut quotes or steps.
 
 ## 3. Voices + 4. Music (steps 3–4, background)

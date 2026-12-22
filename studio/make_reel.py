@@ -107,7 +107,17 @@ def check(reel):
         if not c.get("verified"): probs.append(f"UNVERIFIED claim: {c['claim']} ({c.get('ref')})")
         if not CHN.get("source", {}).get("verse_url") and not any(str(x).startswith("http") for x in c.get("sources", [])):   # no single base text (e.g. a facts channel): every claim links its source
             probs.append(f"claim without a source link: {c['claim']} (add 'sources': [url, ...])")
-    print(f"{s['reel']} — {s['title']}\n  shots {len(s['shots'])} · est. length {est:.0f}s (target 60-90, up to ~120 when the evidence needs it) · ElevenLabs chars/take {narr}")
+    # real-pace length (owner, Dec 22 2026: "keep all in mind and then write the script so you don't have to take too many takes"):
+    # our narrator runs 0.43-0.46 s per Hindi word in shorts (30 reels) and ~0.50 in full-length reels; the old chars/14.5 guess ran ~30% short
+    _drop = set((s.get("short") or {}).get("drop", []))
+    words = sum(len(re.sub(r"\[[^\]]*\]", "", sh["hi"]).split()) for sh in s["shots"] if sh.get("voice") and sh["id"] not in _drop)
+    is_short = bool(s.get("short")); real = words * (0.445 if is_short else 0.5)
+    cap = (s.get("short") or {}).get("max_s", 60) if is_short else None
+    est_line = f"real-pace est. {real:.0f}s ({words} words × {0.445 if is_short else 0.5} s)"
+    too_long = None
+    if cap and real > cap + 1.5: too_long = (f"too long for a short: ~{real:.0f}s at our narrator's pace, limit {cap}s → cut ~{(real - cap) / 0.445:.0f} words BEFORE recording (≈{int(cap / 0.445)} words max)")
+    print(f"{s['reel']} — {s['title']}\n  shots {len(s['shots'])} · {est_line} · ElevenLabs chars/take {narr}")
+    if too_long: print("  ⏱", too_long)
     for p in probs: print("  ⚠", p)
     for w in hook_check(s): print("  🪝", w)      # hook rules (STYLE_GUIDE 3a; a warning)
     for w in colour_check(reel): print("  🎨", w)   # owner, Dec 13 2026: characters always look good and vibrant (a warning: locked looks need the owner)
@@ -120,7 +130,9 @@ def hook_check(s):
     w = []; sh = s["shots"][0]; en = (sh.get("en") or "").strip(); hi = (sh.get("hi") or "")
     if re.match(r"(?i)^(did|was|is|were|does|do|has|had|can|could)\b", en) or re.search(r"(^|\s)क्या\s", re.sub(r"\[[^\]]*\]", "", hi)[:40]):
         w.append(f"hook is a yes/no question ('{en[:60]}'): open with the flat claim instead ('<famous figure> was not <what everyone believes>.')")
-    if len(en.split()) > 14: w.append(f"hook runs {len(en.split())} words: keep the claim to ~6-12 words; the detail comes after 3 s")
+    claim = re.split(r"(?<=[.!?])\s+", en, 1)[0]   # line 1 = the claim; line 2 = the stake (3a rule 5, Dec 18 2026)
+    if len(claim.split()) > 14: w.append(f"hook claim runs {len(claim.split())} words: keep it to ~6-12 words; the detail comes after 3 s")
+    if len(sh.get("units") or []) < 2: w.append("hook has no stake line: add a 2nd line with a strange consequence the story pays off (3a rule 5: 'और धरती ने, उसी पल गवाही दी।')")
     cd = sh.get("card") or []; card = " ".join((x[0] if isinstance(x, list) else str(x)) for x in cd) if isinstance(cd, list) else str(cd)
     if card and len(card.split()) > 6: w.append(f"hook card has {len(card.split())} words: 5 or fewer, big")
     if not s.get("hook_broad"): w.append("no 'hook_broad' note: name the famous figure + the belief almost everyone has heard (broaden the hook; detail after 3 s)")
