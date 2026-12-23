@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
       if (!secret || req.headers.get("x-cron-secret") !== secret) return json({ error: "not allowed" }, 403);
       const which = new URL(req.url).searchParams.get("cron");
       if (which === "backup") return json({ ok: true, backup: await backupDatabase() });   // weekly: the database, minus secrets, to the private HF dataset
-      if (which === "cleanup") return json({ ok: true, cleanup: await cleanupPublished(new URL(req.url).searchParams.get("dry") === "1") });   // weekly: masters of finished published reels off HF
+      if (which === "cleanup") return json({ ok: true, cleanup: await cleanupPublished(new URL(req.url).searchParams.get("dry") === "1") });   // every 3 days: masters of finished published reels off HF
       if (which === "daily") { const timing = await dailyTiming(), health = await healthCheck(); await dailySummary(health.issues as { level: string; text: string }[]); return json({ ok: true, timing, health }); }   // timing first: autopilot fills the week, then health checks it
       if (which === "stats") return json(inQuietHours() ? { ok: true, skipped: "quiet hours (00:00-08:00 IST)" } : { ok: true, stats: await refreshStats(true) });   // hourly: only the posts whose turn it is
       return json({ ok: true, started: await runDue() });

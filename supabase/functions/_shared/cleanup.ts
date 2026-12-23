@@ -1,14 +1,15 @@
-// Weekly storage cleanup (owner, Dec 11 2026: "a clean up job that runs every week and deletes posts data that have been published,
-// so we have advance preparing for storage"). Runs from pg_cron (job?cron=cleanup), after the Saturday database backup.
+// Storage cleanup, every 3 days (owner, Dec 23 2026; it was weekly before. First asked Dec 11 2026: "a clean up job that runs every week and deletes posts data that have been published,
+// so we have advance preparing for storage"). Runs from pg_cron (job?cron=cleanup).
 // For every reel that is PUBLISHED, has nothing left to post (every publication posted or skipped) and whose last post is at
 // least GRACE_DAYS old, it deletes the big files on the private Hugging Face masters dataset: master_instagram, master_youtube and the
 // full-length backup masters (the files table rows go too). Kept: previews, covers, captions, citations (Supabase storage, small) and
 // the audio packs (small; the reel can still be rebuilt). Then it permanently deletes the old versions Hugging Face keeps billing
 // (large-file objects no current file points to), which is what actually frees the space. `dry=1` only reports the plan.
+// A finished reel's videos that have no files row (left behind by an old upload) go too; dropped reels' videos are kept (never posted).
 // A Facebook catch-up of a cleaned reel is no longer possible (its master is gone); plan those before the grace period ends.
 import { admin, getIntegration, HF_REPO } from "./util.ts";
 
-const GRACE_DAYS = 3;
+const GRACE_DAYS = 1;
 const KINDS = ["master_instagram", "master_youtube", "backup"];
 const FINISHED = ["posted", "skipped"];   // any other state (todo, scheduled, posting, failed) = still to post: keep the masters
 const API = "https://huggingface.co/api/datasets/";
@@ -48,16 +49,26 @@ export async function cleanupPublished(dry = false) {
   const onHub = new Set(tree.filter((t) => t.type === "file").map((t) => t.path as string));
   const mine = (files ?? []).filter((f) => String(f.url ?? "").includes(`/datasets/${HF_REPO}/`));
   const del = mine.filter((f) => onHub.has(f.path));
-  const plan = { reels: [...new Set(mine.map((f) => done.get(f.reel_id)))], files: del.length, gb: +(del.reduce((a, f) => a + (f.bytes ?? 0), 0) / 1e9).toFixed(2) };
-  if (dry) return { dry: true, grace_days: GRACE_DAYS, ...plan, paths: del.map((f) => f.path) };
+  // videos of those reels that no files row knows about: .../<CODE>/<CODE>_*.mp4 (a path any row still uses is never a leftover)
+  const codes = new Set(done.values());
+  const codeOf = (p: string) => { const [dir, name] = p.split("/").slice(-2); return name?.startsWith(`${dir}_`) && name.endsWith(".mp4") && codes.has(dir) ? dir : null; };
+  const maybe = tree.filter((t) => t.type === "file" && codeOf(t.path as string));
+  const { data: known, error: knownErr } = maybe.length ? await admin.from("files").select("path").in("path", maybe.map((t) => t.path as string)) : { data: [], error: null };
+  if (knownErr) throw new Error(`files lookup: ${knownErr.message}`);   // never guess what is a leftover
+  const used = new Set((known ?? []).map((f) => f.path));
+  const left = maybe.filter((t) => !used.has(t.path as string)).map((t) => ({ path: t.path as string, bytes: t.size as number }));
+  const gone = [...del.map((f) => ({ path: f.path as string, bytes: (f.bytes ?? 0) as number })), ...left];
+  const plan = { reels: [...new Set([...mine.map((f) => done.get(f.reel_id)), ...left.map((f) => codeOf(f.path))])], files: gone.length, leftovers: left.length,
+    gb: +(gone.reduce((a, f) => a + f.bytes, 0) / 1e9).toFixed(2) };
+  if (dry) return { dry: true, grace_days: GRACE_DAYS, ...plan, paths: gone.map((f) => f.path) };
 
   let deleted = 0, commit: unknown = null;
-  if (del.length) {
-    const nd = [{ key: "header", value: { summary: `weekly cleanup: masters of ${plan.reels.length} published reels`, description: plan.reels.join(", ") } },
-      ...del.map((f) => ({ key: "deletedFile", value: { path: f.path } }))].map((l) => JSON.stringify(l)).join("\n");
+  if (gone.length) {
+    const nd = [{ key: "header", value: { summary: `storage cleanup: masters of ${plan.reels.length} published reels`, description: plan.reels.join(", ") } },
+      ...gone.map((f) => ({ key: "deletedFile", value: { path: f.path } }))].map((l) => JSON.stringify(l)).join("\n");
     const r = await fetch(`${API}${HF_REPO}/commit/main`, { method: "POST", headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/x-ndjson" }, body: nd });
     commit = r.ok ? "ok" : `HTTP ${r.status} ${(await r.text()).slice(0, 200)}`;
-    if (r.ok) { await admin.from("files").delete().in("id", del.map((f) => f.id)); deleted = del.length; }
+    if (r.ok) { if (del.length) await admin.from("files").delete().in("id", del.map((f) => f.id)); deleted = gone.length; }
   }
   // rows whose file was already gone from the hub (removed by hand): drop them too, they point nowhere
   const stale = mine.filter((f) => !onHub.has(f.path));
@@ -81,6 +92,6 @@ export async function cleanupPublished(dry = false) {
     if (!orphan.length) purge = "nothing to purge";
   }
   const out = { ...plan, deleted, stale_rows: stale.length, commit, purge, purged, purged_gb: +purgedGb.toFixed(2) };
-  await admin.from("activity").insert({ actor: "cleanup", action: commit && commit !== "ok" ? "weekly storage cleanup FAILED" : `weekly storage cleanup: ${deleted} files of ${plan.reels.length} published reels, ${out.purged_gb} GB freed`, detail: out });
+  await admin.from("activity").insert({ actor: "cleanup", action: commit && commit !== "ok" ? "storage cleanup FAILED" : `storage cleanup: ${deleted} files of ${plan.reels.length} published reels, ${out.purged_gb} GB freed`, detail: out });
   return out;
 }
