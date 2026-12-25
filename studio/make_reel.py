@@ -203,7 +203,8 @@ def desk_row(reel, preview_id="", poster_id=""):
     hook_hi = s["shots"][0]["hi"]; hook_en = s["shots"][0]["en"]; src = s.get("source", ""); cap = s.get("caption", "")
     refs = "\n".join(f"• {c['claim']} — {c['ref'].split(' — ')[0]}" for c in s.get("claims", []) if c.get("verified"))
     _tls = os.path.join(reel, "src", "timeline_short.json")   # SHORT40: the short cut is what gets posted when it exists
-    tl = json.load(open(_tls if s.get("short") and os.path.exists(_tls) else os.path.join(reel, "src", "timeline.json"))); secs = round(tl["total"])
+    tl = json.load(open(_tls if s.get("short") and os.path.exists(_tls) else os.path.join(reel, "src", "timeline.json"))); _tlf = os.path.join(reel, "src", "timeline_film.json"); tl = json.load(open(_tlf)) if os.path.exists(_tlf) else tl   # a 3D film has its own cut
+    secs = round(tl["total"])
     ask = s.get("comment_prompt") or (s.get("engage") or {}).get("en", "")   # the reel's one interaction prompt also leads the pinned comment
     _vs = list(dict.fromkeys(r.strip() for c in s.get("claims", []) if c.get("verified") for r in c["ref"].split(" — ")[0].split(";")))[:8]
     pin = (f"{ask}\n\n" if ask else "") + (f"📜 Verses: {', '.join(_vs)}" if _vs else "") + f"\n{CHN['captions'].get('pin_more', 'Full story with every verse: see the description.')}"   # owner, Dec 3 2026: the pinned comment carries the citations                                                            # ends the caption with a question to drive comments
@@ -213,7 +214,7 @@ def desk_row(reel, preview_id="", poster_id=""):
     if ask and ask.split("?")[0].lower().strip(" 👇") not in body.lower(): body += f"\n\n{ask}"
     ig = f"{body}\n\n📜 Source: {src}\n🎧 {LANG} narration · English subtitles\n\n{CHN['captions']['instagram_follow'].format(instagram=CHN['handles']['instagram']['handle'], name=CHN['name'])}\n\n{tags}"
     yt_title = (s.get("youtube_title") or f"{s['title']} | " + CHN["captions"]["youtube_title_suffix"].format(book=CHN["series"]["book"]))[:100]   # a question title beats a statement
-    yt = f"{body}\n\nSource: {src}\n{CHN['captions'].get('refs_label', 'Verses')}:\n{refs}\n\n{LANG} narration · English subtitles.\n{CHN['captions']['youtube_subscribe'].format(name=CHN['name'])}\n\n{tags} #Shorts"
+    yt = f"{body}\n\nSource: {src}\n{CHN['captions'].get('refs_label', 'Verses')}:\n{refs}\n\n{LANG} narration · English subtitles.\n{CHN['captions']['youtube_subscribe'].format(name=CHN['name'])}{chr(10) * 2 + s['credits'] if s.get('credits') else ''}\n\n{tags} #Shorts"
     row = {"title": s["title"], "series": ser.get("series_name", "").title(), "source": src, "length": f"{secs // 60}:{secs % 60:02d}",
            "captions": {"instagram": ig, "facebook": ig.replace(CHN["handles"]["instagram"]["handle"], CHN["name"]), "youtube_title": yt_title, "youtube_description": yt, "first_comment": pin.strip()},
            "claims": [{"claim": c["claim"], "ref": c["ref"]} for c in s.get("claims", [])], "verify_note": s.get("verify_note", ""),
