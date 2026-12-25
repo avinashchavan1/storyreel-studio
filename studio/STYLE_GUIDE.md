@@ -84,7 +84,7 @@ known (Sugriva's year at the cave 177, seven trees 686, the spear at Lakshmana 7
 - **Characters (locked):** Chatterbox Multilingual, cloned only from openly licensed references (FLEURS CC-BY-4.0, IndicVoices-R).
   - Each character has one reference clip in `cast/voices/`, and its delivery (`ex`, `cfg`) and FX chain live in `cast.json`.
   - A new character gets an audition (3–6 candidates, same line), then it is locked.
-  - **Who picks:** the user picks only for *major, recurring* characters (list in `series.json → major_characters`, e.g. the hero, the villain, the hero's family). For minor or one-episode characters (one-episode figures: a boatman, a hermit, a messenger…), Claude auditions, picks by fit and pronunciation, locks the voice and notes the choice in `cast.json`. No need to ask.
+  - **Who picks (looks; every voice is Claude's pick since Dec 23 2026):** the user picks only for *major, recurring* characters (list in `series.json → major_characters`, e.g. the hero, the villain, the hero's family). For minor or one-episode characters (one-episode figures: a boatman, a hermit, a messenger…), Claude auditions, picks by fit and pronunciation, locks the voice and notes the choice in `cast.json`. No need to ask.
 - **Consent:** never clone a real creator's or actor's voice without their written consent.
 - **Picking takes:** `make_reel.py pick` speech-recognises every take, rejects takes that run on past the line, and picks the most accurate and tightest one.
   - When a picked take is wrong, pin the right take in the shot (`"force_take": {"0": 2}`).

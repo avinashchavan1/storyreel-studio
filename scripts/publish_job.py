@@ -111,10 +111,12 @@ def instagram_fit(path):
     dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]).strip())
     cap_k = min(18_000, int((IG_MAX * 0.93 * 8 / dur - 128_000) / 1000))      # every second under 25 Mbps, file under 300 MB (owner: keep full quality)
     report(step="preparing Instagram file", log=f"Encoding to Instagram's Reels spec (H.264, ≤{cap_k} kb/s, AAC 128k/48k, ≤300 MB)")
+    num, den = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", path], text=True).strip().strip(",").split("/")
+    fps = max(24, min(60, round(int(num) / int(den))))   # keep the video's own frame rate (Reels allow 23-60): it was forced to 24, which made 30 fps reels jerky and would have halved the 60 fps 3D films (Dec 25 2026)
     out = path.replace(".mp4", "_ig.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-c:v", "libx264", "-preset", "slow" if dur < 300 else "medium", "-tune", "grain", "-crf", "14",
                     "-maxrate", f"{cap_k}k", "-bufsize", f"{cap_k}k", "-pix_fmt", "yuv420p", "-profile:v", "high", "-level:v", "4.2",
-                    "-bf", "0", "-g", "48", "-keyint_min", "24", "-sc_threshold", "0", "-flags", "+cgop", "-r", "24",
+                    "-bf", "0", "-g", str(2 * fps), "-keyint_min", str(fps), "-sc_threshold", "0", "-flags", "+cgop", "-r", str(fps),
                     "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
                     "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart", "-use_editlist", "0", out], check=True)
     size = os.path.getsize(out)

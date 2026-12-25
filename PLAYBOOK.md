@@ -20,7 +20,7 @@ Each rule has a mechanism in the engine; keep both.
 ## Story
 8. **Hook card on shot 1** (the question, on screen in the first second). Every reel ships a cover (`make_reel.py thumb`), faces clear of text.
 9. **Length follows the information** (60–120 s). Never cut a quote, citation or story step to be shorter; split into parts (`"follows"`) instead.
-10. **Major characters:** the owner picks look AND voice (stills + audio options first). Minor ones: Claude picks and says which. Elders and the revered stay dignified, never cute.
+10. **Major characters:** the owner picks the LOOK (stills first); Claude picks every VOICE, no auditions (owner, 23 Dec 2026). Minor ones: Claude picks and says which. Elders and the revered stay dignified, never cute.
 11. **Address rule:** revered names aren't used bare by devotees/family (`series.json → address.protected_names`); `check` flags it.
 
 9b. **Keep viewers to the end.** Hook question in the first seconds with a promise of the answer; every shot/beat ends on an open

@@ -53,6 +53,16 @@ for s in tl["shots"]:
         e["speech"] = round(speech, 3); e["audioLen"] = round(speech, 3); e["sent"] = [0.0]
         e["en"] = spec.get("en", {}).get(str(s["id"]), s.get("en", ""))
         e["dur"] = round(np.ceil((lead + speech + max(0.25, tail)) * FPS_) / FPS_, 4)
+    br = (spec.get("breaths") or {}).get(str(s["id"]))
+    if br and s.get("audio"):                 # "breaths": {"9": {"cut": [[1.05, 1.28]], "tempo": 1.04}}: seconds of silence taken out of the picked take, a touch faster (pitch kept)
+        x, sr = rd(os.path.join(ROOT, s["audio"])); keep, a0 = [], 0.0
+        for c0, c1 in sorted([min(q[0], len(x) / sr), min(q[1], len(x) / sr)] for q in br.get("cut", [])) + [[len(x) / sr, None]]:
+            if c0 > a0: seg = x[int(a0 * sr): int(c0 * sr)].copy(); f = min(int(0.012 * sr), len(seg) // 2); seg[:f] *= np.linspace(0, 1, f); seg[-f:] *= np.linspace(1, 0, f); keep.append(seg)
+            a0 = c1 if c1 is not None else a0
+        y = np.concatenate(keep); p = os.path.join(ROOT, "audio", "proc", f"s{s['id']:02d}_short.wav"); wr(p, y, sr); k = float(br.get("tempo", 1))
+        if k != 1: import subprocess; q = p + ".t.wav"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", p, "-af", f"atempo={k}", "-c:a", "pcm_s16le", q], check=True); os.replace(q, p); y, sr = rd(p)
+        n_ = int(len(y) / sr * FPS_) + 1; r_ = np.array([np.sqrt(np.mean(y[int(i * sr / FPS_): int((i + 1) * sr / FPS_) + 1] ** 2) + 1e-12) for i in range(n_)]); e["env"] = [round(float(v), 3) for v in np.clip(r_ / (np.percentile(r_, 92) + 1e-9), 0, 1)]
+        e["audio"] = os.path.relpath(p, ROOT); e["speech"] = e["audioLen"] = round(len(y) / sr, 3); e["sent"] = [0.0]; e["dur"] = round(np.ceil((lead + e["speech"] + tail) * FPS_) / FPS_, 4)
     if str(s["id"]) in spec.get("en", {}): e["en"] = spec["en"][str(s["id"])]   # SHORT40: captions for shots that had none (muted viewers)
     e["start"] = round(t, 4); e["vStart"] = round(t + lead, 4); e["aStart"] = round(t + lead, 4)
     shots.append(e); t += e["dur"]

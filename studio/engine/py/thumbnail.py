@@ -88,6 +88,10 @@ elif T.get("art_shift", 0):          # push the art down so faces clear the titl
     band = Image.new("RGBA", (W, sh_ + 2)); bd = ImageDraw.Draw(band)                      # plain sky gradient (no duplicated moon or trees)
     for yy in range(sh_ + 2): k = yy / max(1, sh_); bd.line([(0, yy), (W, yy)], fill=tuple(int(top[j] * (1 - k) + mid[j] * k) for j in range(3)) + (255,))
     img.alpha_composite(band, (0, 0))
+    if T.get("art_feather"):                                                               # a tall building cut by the art's top edge melts into the sky over this many px
+        fe_ = int(T["art_feather"]); veil = Image.new("RGBA", (W, fe_)); vd = ImageDraw.Draw(veil)
+        for yy in range(fe_): k = yy / fe_; vd.line([(0, yy), (W, yy)], fill=tuple(int(v) for v in mid) + (int(255 * (1 - k * k * (3 - 2 * k))),))
+        img.alpha_composite(veil, (0, sh_))
 # legibility: night gradient behind the title (top) and the English line + badge (bottom)
 g = Image.new("L", (1, H))
 for y in range(H):
