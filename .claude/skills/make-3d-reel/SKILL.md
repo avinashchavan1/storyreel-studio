@@ -89,22 +89,26 @@ No kit: `setup.sh` fetches everything again from free (CC0) sources; the sound e
 | checks: feet and steps before rendering; cloth, knees or hands that pop after rendering; background jumps after joining | `movecheck.py`; `jumps.py`; `placejerk.py` (places alone; big numbers: look with `motionline.py`, smooth curves = fine), `jerk.py` (joined film) (try a new check on a KNOWN fault first: the first `jumps.py` called the broken shot 3 even) |
 | speed (skin patterns stored once) | `bake3.py` |
 | one file per character | `series/<series>/art/b3d/<who>_real.py` |
-| one file per film: lines, light, shots, camera, acting, sound | `series/<series>/art/b3d/m22f.py` (helpers, props), `m22g.py` = the 15-shot film with recorded movement (**copy this one to start a new film**) |
+| one file per film: lines, light, shots, camera, acting, sound | `series/<series>/art/b3d/m22f.py` (helpers, props), `m22g.py` = the 15-shot film with recorded movement (**copy this one to start a new film**); `m23.py` = the same with a crowd, archery and moving props |
 
 ### Model library: REUSE, never create again (owner, Dec 25 2026: "i dont want to keep creating them again")
 Before building anything new, look here. A character, place or prop that is listed is loaded as it is; a new one is added to this list the day it is made.
 | Kind | What we have | Where |
 |---|---|---|
-| people used in an approved film (M22R) | Karna (armour; without armour), Surya Dev, the old brahmin | `karna_real`, `surya_real`, `brahmana_real` |
-| people, drafts (stills to the owner before their first film) | Shri Krishna, Arjuna | `krishna_real`, `arjuna_real` |
-| places | river ghat at noon, royal bedchamber, golden dream sky; parts: towers, kiosks, trees, cushions, silk drapes, stone lattice | `sets3.py` `ghat chamber dream` + `tower kiosk tree cushion drape lattice` |
+| people used in an approved film | M22R: Karna (armour; without armour), Surya Dev, the old brahmin. M23: Arjuna (`arjuna` prince in armour, `arjunav` = the same man dressed as a brahmin), Dhrishtadyumna, the brahmin who speaks (`vipra`) | `karna_real`, `surya_real`, `brahmana_real`, `arjuna_real`; everybody else `people_real.py <who>` from his file in `cast/people3d/` |
+| people of the crowd, each with a face of his own | 24 kings `raja01-24`, 29 brahmins `vipra01-29`, named guests (Duryodhana, Shalya, Shakuni, Jayadratha, Virata, Bhagadatta, Sudakshina, Kalinga, the temple priest `arcaka`, `tapasvi`, `batu`); more of them: `faces.py crowd` | `cast/people3d/`, their standing pictures in `$B3D_HOME/guests`, placed with `sets3.guest` |
+| people, drafts (stills to the owner before their first film) | Shri Krishna | `krishna_real` |
+| places | river ghat at noon, royal bedchamber, golden dream sky, the swayamvara arena (palace arches, steps with guests, red carpet, temple towers, the hanging device with its golden target); parts: towers, kiosks, trees, cushions, silk drapes, stone lattice, carved pillars, cusped arches, curtains, garlands, lamps | `sets3.py` `ghat chamber dream rangabhumi` + `tower kiosk tree cushion drape lattice guest`; `palace.py` `pillar arch curtain garland hanging standing` |
 | props | bow Gandiva, flute, peacock feather, flower garland, prayer beads, tilaks, old man's hair and beard | `props3.py` |
+| props of a place | a bow that really bends, with string and five arrows, and the whole movement of drawing and loosing it; golden fish, golden target, the great bow on its stand with a quiver; things that fly, fall or turn during a shot | `bow3.py` (`Bow`, `draw`), `things3.py` (`fish disc stand mats`), `m23.py` `props_of` / `props_at`; water bowl with a reflection: `m23.py` `extra='bowl'` |
 | movement | slow walk, walk + turn, standing, talking with the hands | `$B3D_HOME/mocap`, `mocap3.py` |
-| sounds | river, bell, steps, armour, blade, conch, drum, laughs, night... | `$B3D_HOME/sfx` |
+| corrections on finished pictures, without rendering | hair and gold shine held still, blotches on pale cloth, slits in a wall, faces enlarged, flicker measured | `calm3.py`, `cloth3.py`, `gaps3.py`, `eyes.py`, `flicker.py` |
+| sounds | river, bell, steps, armour, blade, conch, drum, laughs, night, bow drawn, bow shot, arrows flying, arrow hit, disc falling... | `$B3D_HOME/sfx` |
 
 - A look may change only when the owner asks. A new costume, age or hair for the same person = an option in HIS file, never a second person.
-- The figure is put together from its file + the kit by itself (~5 min at the start of a render), the same every time; no `.blend` files are kept. New finished skins, textures or sounds: `restore.sh save` the same day (Karna's last skin was made 5 minutes after a save and was missing online until Dec 25; it is in `3d/skins.tar`).
+- The figure is put together from its file + the kit by itself (~5 min at the start of a render), the same every time; no `.blend` files are kept. New finished skins, crowd pictures or sounds: `restore.sh extras` the same day (`3d/skins.tar`; a new texture or sky: `restore.sh save`) (Karna's last skin was made 5 minutes after a save and was missing online until Dec 25; it is in `3d/skins.tar`).
 - New for every film: script, voices, acting, cameras and the rendering itself.
+- **After the film, unasked (owner, Dec 26 2026: "I don't need to tell you, you should keep commit what all would be needed to you as reusable"):** (1) every new person, place, prop, movement, sound and tool is in this table; props written inside the film's own file move to `engine/b3d`; (2) `restore.sh extras`, and the pack is looked into (M23's five bow sounds existed only on one Mac); (3) shots, words and sound of the film to `3d/films/<ID>_*`; (4) git: commit, merge, template sync; (5) then list for the owner what can be deleted: layers, old joins, test pictures.
 
 Characters so far: Karna (approved), Surya Dev, Shri Krishna, Arjuna (drafts the owner called good), the old brahmin. A NEW major character: solve the face with `facefit.py` from real Indian measurements, its own person every time, show the owner stills BEFORE a film uses it. Voices: Claude picks.
 
