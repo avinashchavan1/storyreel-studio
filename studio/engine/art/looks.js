@@ -57,6 +57,7 @@ LOOKS.clean = Object.assign({}, LOOKS.smooth, { label: 'Clean, smooth', clean: t
   light: { col: '#ffd59a', a: 0.05, from: -1, still: true }, vig: 0.6, float: 0, calmCam: true, sharpen: 1, calmZ0: 1.06, calmZ: 0.10, calmFrame: 0.37, calmFaceR: 72, calmMaxZ: 1.45,
   hifi: { mouthK: 1.18, nightK: 0.45, faceLight: '#ffd6a0', faceLightA: 0.26, fgSoft: 0.5, shadow: '#2a1c48', shadowA: 0.38, light: '#fff1d8', lightA: 0.18, limbA: 0.34, setSat: 0.86 }, fig: { outline: 1.3, outlineCol: '#3a2418' }, vfx: Object.assign({}, LOOKS.smooth.vfx, { paint: 0 }) });
 LOOKS.clean_steps = Object.assign({}, LOOKS.clean, { calmCam: false, float: LOOKS.smooth.float });
+LOOKS.rich = Object.assign({}, LOOKS.clean, { label: 'Clean, richer figures (trial)', rich: true, hifi: Object.assign({}, LOOKS.clean.hifi, { shadow: '#4a1c1c', shadowA: 0.26, lightA: 0.22 }) });   // figures redrawn by rich.js (owner trial, Dec 22 2026); off unless LOOK=rich
 const LK = LOOKS[LOOK_NAME] || null;
 let NOW_T = 0;   // current time (s), set by main.js before painting a shot (figures use it for idle life)
 let NOW_SHOT = -1;   // current shot index, set by main.js (pose springs keep their state per shot, so a cut still cuts)
