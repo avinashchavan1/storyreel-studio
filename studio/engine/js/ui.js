@@ -60,7 +60,7 @@ function subtitle(ctx, sh, u) {
 function chunkSub(ctx, sh, u, lead, t0, t1) {
   const words = sh.en.split(' '), wts = words.map(w => w.replace(/[^\w]/g, '').length + 1.5 + (/[,.:!?]/.test(w) ? 2.2 : 0)), tot = wts.reduce((a, b) => a + b, 0);
   const f = clamp((u - lead) / sh.speech, 0, 0.9999) * tot; let acc = 0, cur = 0; for (let i = 0; i < words.length; i++) { if (f >= acc) cur = i; acc += wts[i]; }
-  const chunks = []; let c0 = 0; for (let i = 0; i < words.length; i++) { const n = i - c0 + 1; if (n >= 4 || (n >= 2 && /[,.:!?]$/.test(words[i])) || i === words.length - 1) { chunks.push([c0, i]); c0 = i + 1; } }
+  const chunks = []; let c0 = 0; for (let i = 0; i < words.length; i++) { const n = i - c0 + 1; if (n >= 4 || /[.!?]$/.test(words[i]) || (n >= 2 && (/[,:]$/.test(words[i]) || words.slice(c0, i + 2).join(' ').length > 26)) || i === words.length - 1) { chunks.push([c0, i]); c0 = i + 1; } }
   const [a0, a1] = chunks.find(([a, b]) => cur >= a && cur <= b) || chunks[0], ln = words.slice(a0, a1 + 1), a = Math.min(map(u, t0, t0 + 0.1), 1 - map(u, t1 - 0.1, t1));
   ctx.save(); let size = 76; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'; ctx.globalAlpha = a;
   for (; size > 44; size -= 2) { ctx.font = `900 ${size}px Montserrat`; if (ctx.measureText(ln.join(' ')).width <= 860) break; }   // 860: clear of the like/comment rail

@@ -37,7 +37,7 @@ if __name__ == "__main__":
         if os.path.exists(s): copy(s, os.path.join(T, p))
     # never undo another session's work (lesson, Nov 28 2026): a template file that is NEWER than the channel's copy, or that the
     # channel doesn't have at all, is restored and listed; pull those into the channel first (copy them over, test, commit), then sync again.
-    git = lambda repo, *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True).stdout.strip()
+    git = lambda repo, *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True).stdout.rstrip()
     kept = []
     for line in git(T, "status", "--porcelain").splitlines():
         code, path = line[:2], line[3:].strip()

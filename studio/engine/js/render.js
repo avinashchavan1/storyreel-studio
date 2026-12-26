@@ -11,7 +11,7 @@ fs.mkdirSync(path.join(REEL, 'frames'), { recursive: true });
 const SCRIPT_ = (() => { try { return JSON.parse(fs.readFileSync(path.join(REEL, 'src', 'script.json'), 'utf8')); } catch (e) { return {}; } })();
 const FRAME = process.env.FRAME || SCRIPT_.frame || 'tall';
 const RFPS = (() => { try { return JSON.parse(fs.readFileSync(path.join(REEL, 'src', process.env.TIMELINE || 'timeline.json'), 'utf8')).fps || SCRIPT_.fps || 24; } catch (e) { return SCRIPT_.fps || 24; } })();   // 24 for old reels, 30 for new ones (script.json "fps")   // tall | wide | tall_from_wide (see core.js)
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.ttf': 'font/ttf', '.png': 'image/png' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.ttf': 'font/ttf', '.png': 'image/png', '.webp': 'image/webp' };
 (async () => {
   const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.split('?')[0]);
     if (u === '/x/series.js') { s.writeHead(200, { 'Content-Type': 'text/javascript' }); s.end('const SERIES = ' + fs.readFileSync(path.join(SERIES, 'series.json'), 'utf8') + ';\nconst PLATFORM = ' + JSON.stringify(process.env.PLATFORM || 'instagram') + ';\nconst FRAME = ' + JSON.stringify(FRAME) + ';\nconst LOOK = ' + JSON.stringify(process.env.LOOK || '') + ';\nconst REEL_FPS = ' + RFPS + ';'); return; }
