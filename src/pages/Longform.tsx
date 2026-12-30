@@ -4,7 +4,8 @@ import { CheckCircle2, Circle } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, CopyButton, ErrorNote, SectionTitle, Spinner, StageBadge } from "../components/ui";
-import { mediaUrl, studio, usePublications, useReel, useReels } from "../lib/api";
+import { mediaUrl, studio, useFiles, usePublications, useReel, useReels } from "../lib/api";
+import { PostedInstead } from "../components/PostedInstead";
 import { supabase } from "../lib/supabase";
 import type { Stage } from "../lib/types";
 import { W } from "../lib/channel";
@@ -98,7 +99,7 @@ function Detail({ row, many }: { row: Row; many: boolean }) {
       </div>
 
       {tab === "overview" && <>
-      {(preview.data || p.master) && <Watch code={row.code} preview={preview.data ?? null} master={p.master} />}
+      {!preview.isLoading && (preview.data || p.master) && <Watch code={row.code} preview={preview.data ?? null} master={p.master} />}
       {p.derived_reels?.length ? (
         <section>
           <SectionTitle>Reels cut from this video · {p.derived_reels.length}{p.derived_target ? ` of ${p.derived_target}` : ""}</SectionTitle>
@@ -262,10 +263,13 @@ function PostCard({ code }: { code: string }) {
 // Watch: the light review copy by default; "Full 4K" streams the real YouTube master (the same file that gets uploaded) from the masters store.
 function Watch({ code, preview, master }: { code: string; preview: string | null; master?: string }) {
   const reel = useReel(code);
+  const files = useFiles(reel.data?.id);
   const [hq, setHq] = useState(false);
   const full = useQuery({ enabled: hq && !!reel.data, queryKey: ["master-stream", reel.data?.id], staleTime: 30 * 60e3,
     queryFn: () => studio<{ url: string }>("master_stream", { reel_id: reel.data!.id, kind: "master_youtube" }).then((r) => r.url) });
   const src = hq ? full.data : preview;
+  if (!preview && reel.data?.stage === "published") return (   // the cleanup removed its videos: show where it is live
+    <Card><SectionTitle>Watch</SectionTitle><PostedInstead reelId={reel.data.id} poster={[...(files.data ?? [])].reverse().find((f) => f.kind === "thumbnail")} wide /></Card>);
   const tab = (on: boolean, label: string, click: () => void) => <button onClick={click} className={clsx("rounded-full px-3 py-1 text-sm font-semibold", on ? "bg-gold-deep text-white dark:bg-gold dark:text-night-900" : "border border-parchment-deep dark:border-night-700")}>{label}</button>;
   return (
     <Card>

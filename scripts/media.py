@@ -2,6 +2,7 @@
 """Upload a reel file and record it in the studio database.
    python3 scripts/media.py <reel_code> <kind> <local_file> [spec]
    kind: preview | poster | final | citations | caption | audio | master_instagram | master_youtube | ...
+   A preview over ~10 MB (channel.json infra.preview_max_mb) is re-encoded to about that size first; the 3-day cleanup deletes it once the reel is posted.
    Files <= 50 MB go to Supabase Storage (bucket reel-media); bigger masters go to GitHub Releases (scripts/release.py)."""
 import hashlib, json, mimetypes, os, sys, urllib.request, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from channel import C, SID, SUPA, STUDIO, SER, REELS, HF_MASTERS, HANDLES
@@ -9,11 +10,22 @@ from channel import refuse_if_published
 BASE = SUPA; H = {"apikey": os.environ.get("SUPABASE_SECRET", "proxy-injected")}
 code, kind, path = sys.argv[1], sys.argv[2], sys.argv[3]; spec = sys.argv[4] if len(sys.argv) > 4 else None
 refuse_if_published(code, f"{kind} re-upload")   # published reels are frozen (owner, 10 Dec 2026)
-if kind == "preview" and os.path.getsize(path) > 50 * 1024 * 1024:   # long reels (~125 s+): the review copy is re-encoded to fit Storage
-    import subprocess; web = path[:-4] + "_web.mp4"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", path, "-c:v", "libx264", "-preset", "slow", "-crf", "26", "-pix_fmt", "yuv420p",
-                    "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", web + ".part.mp4"], check=True)
-    os.replace(web + ".part.mp4", web); print("preview over 50 MB: uploading", web); path = web   # written under a temp name: a killed/parallel run never leaves a half file
+PREVIEW_MB = float(C.get("infra", {}).get("preview_max_mb", 10))   # Supabase's free plan holds 1 GB for everything (Dec 30 2026: old previews had filled it)
+def small_preview(src, mb=PREVIEW_MB):
+    """The review copy: 720p at the film's own frame rate, two passes so it lands at about `mb` MB. The masters keep full quality."""
+    import subprocess, tempfile
+    probe = lambda *a: subprocess.check_output(["ffprobe", "-v", "error", *a, "-of", "csv=p=0", src], text=True).strip()
+    dur = float(probe("-show_entries", "format=duration")); w, h = map(int, probe("-select_streams", "v:0", "-show_entries", "stream=width,height").split(",")[:2])
+    vk = max(700, int(mb * 8000 * .97 / dur) - 96)   # kbit/s; a long video keeps at least 700 so it stays watchable (then it is a little over)
+    short = min(720, w, h) // 2 * 2; scale = f"scale={short}:-2:flags=lanczos" if w <= h else f"scale=-2:{short}:flags=lanczos"
+    web = (src[:-4] if not src.endswith("_web.mp4") else src[:-8]) + "_web.mp4"; part = web + ".part.mp4"   # written under a temp name: a killed/parallel run never leaves a half file
+    with tempfile.TemporaryDirectory() as tmp:
+        for n in (1, 2):
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", src, "-vf", scale, "-c:v", "libx264", "-preset", "slow", "-b:v", f"{vk}k", "-pix_fmt", "yuv420p", "-pass", str(n), "-passlogfile", os.path.join(tmp, "x264"),
+                            *(["-an", "-f", "null", os.devnull] if n == 1 else ["-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", part])], check=True)
+    os.replace(part, web); return web
+if kind == "preview" and os.path.getsize(path) > PREVIEW_MB * 1.1e6:
+    was = os.path.getsize(path); path = small_preview(path); print(f"preview {was / 1e6:.1f} MB -> {os.path.getsize(path) / 1e6:.1f} MB: uploading", path)
 if kind == "preview":   # owner (Dec 18 2026, P03 "no voice in the starting"): the review copy was corrupt; decode it fully before it goes to the app
     import subprocess; _e = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "null", "-"], capture_output=True, text=True).stderr.strip()
     _a = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip()

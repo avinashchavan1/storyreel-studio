@@ -2,8 +2,9 @@
 // so we have advance preparing for storage"). Runs from pg_cron (job?cron=cleanup).
 // For every reel that is PUBLISHED, has nothing left to post (every publication posted or skipped) and whose last post is at
 // least GRACE_DAYS old, it deletes the big files on the private Hugging Face masters dataset: master_instagram, master_youtube and the
-// full-length backup masters (the files table rows go too). Kept: previews, covers, captions, citations (Supabase storage, small) and
-// the audio packs (small; the reel can still be rebuilt). Then it permanently deletes the old versions Hugging Face keeps billing
+// full-length backup masters (the files table rows go too). The same reels' preview videos leave Supabase storage as well (Dec 30 2026: the
+// free plan's 1 GB had filled up with them); the app then links to the live posts. Kept: covers, captions, citations (Supabase storage,
+// small) and the audio packs (small; the reel can still be rebuilt). Then it permanently deletes the old versions Hugging Face keeps billing
 // (large-file objects no current file points to), which is what actually frees the space. `dry=1` only reports the plan.
 // A finished reel's videos that have no files row (left behind by an old upload) go too; dropped reels' videos are kept (never posted).
 // A Facebook catch-up of a cleaned reel is no longer possible (its master is gone); plan those before the grace period ends.
@@ -13,6 +14,7 @@ const GRACE_DAYS = 1;
 const KINDS = ["master_instagram", "master_youtube", "backup"];
 const FINISHED = ["posted", "skipped"];   // any other state (todo, scheduled, posting, failed) = still to post: keep the masters
 const API = "https://huggingface.co/api/datasets/";
+const BUCKET = "reel-media";
 
 async function pages(url: string, token: string) {
   const out: Record<string, unknown>[] = [];
@@ -26,15 +28,50 @@ async function pages(url: string, token: string) {
   return out;
 }
 
-export async function cleanupPublished(dry = false) {
-  const hf = await getIntegration("huggingface");
-  if (!hf?.token || !HF_REPO) return { skipped: "no Hugging Face token or HF_MASTERS_REPO" };
-  const tok = hf.token as string;
+type Finished = { id: string; code: string; series_id: string };
 
+/** Preview videos (.mp4) of finished reels in Supabase storage: everything in the reel's own folder, old versions without a files row too. */
+export async function cleanupPreviews(done: Finished[], dry = false) {
+  const videos: { path: string; bytes: number }[] = [];
+  for (let i = 0; i < done.length; i += 10) {
+    const lists = await Promise.all(done.slice(i, i + 10).map(async (r) => {
+      const dir = `${r.series_id}/${r.code}`;
+      const { data, error } = await admin.storage.from(BUCKET).list(dir, { limit: 1000 });
+      if (error) throw new Error(`storage list ${dir}: ${error.message}`);
+      return (data ?? []).filter((o) => o.id && o.name.toLowerCase().endsWith(".mp4")).map((o) => ({ path: `${dir}/${o.name}`, bytes: Number(o.metadata?.size ?? 0) }));
+    }));
+    videos.push(...lists.flat());
+  }
+  // files rows of these reels' stored videos (rows whose video is already gone included: they point nowhere)
+  const ids = done.map((r) => r.id);
+  const { data: rows, error } = ids.length ? await admin.from("files").select("id,path").in("reel_id", ids).eq("store", "supabase").ilike("path", "%.mp4") : { data: [], error: null };
+  if (error) throw new Error(`files lookup: ${error.message}`);
+  // a video some other reel's row still uses stays
+  const { data: users, error: usedErr } = videos.length ? await admin.from("files").select("path,reel_id").eq("store", "supabase").in("path", videos.map((v) => v.path)) : { data: [], error: null };
+  if (usedErr) throw new Error(`files lookup: ${usedErr.message}`);
+  const mine = new Set(ids), shared = new Set((users ?? []).filter((f) => !mine.has(f.reel_id)).map((f) => f.path));
+  const del = videos.filter((v) => !shared.has(v.path));
+  const plan = { files: del.length, mb: Math.round(del.reduce((a, v) => a + v.bytes, 0) / 1e6), rows: (rows ?? []).length };
+  if (dry) return { ...plan, paths: del.map((v) => v.path) };
+
+  for (let i = 0; i < del.length; i += 100) {
+    const { error: e } = await admin.storage.from(BUCKET).remove(del.slice(i, i + 100).map((v) => v.path));
+    if (e) throw new Error(`storage delete: ${e.message}`);   // the rows stay, so the next run tries again
+  }
+  if (rows?.length) {
+    const { error: e } = await admin.from("files").delete().in("id", rows.map((f) => f.id));
+    if (e) throw new Error(`files rows: ${e.message}`);
+  }
+  return plan;
+}
+
+export async function cleanupPublished(dry = false) {
   // 1. reels whose posting is finished
-  const { data: reels } = await admin.from("reels").select("id,code").eq("stage", "published");
+  const { data: reels, error: reelsErr } = await admin.from("reels").select("id,code,series_id").eq("stage", "published");
+  if (reelsErr) throw new Error(`reels: ${reelsErr.message}`);
   const ids = (reels ?? []).map((r) => r.id);
-  const { data: pubs } = ids.length ? await admin.from("publications").select("reel_id,state,posted_at").in("reel_id", ids) : { data: [] };
+  const { data: pubs, error: pubsErr } = ids.length ? await admin.from("publications").select("reel_id,state,posted_at").in("reel_id", ids) : { data: [], error: null };
+  if (pubsErr) throw new Error(`publications: ${pubsErr.message}`);   // never guess that a reel is finished
   const cutoff = Date.now() - GRACE_DAYS * 864e5, done = new Map<string, string>();
   for (const r of reels ?? []) {
     const ps = (pubs ?? []).filter((p) => p.reel_id === r.id);
@@ -42,6 +79,17 @@ export async function cleanupPublished(dry = false) {
     if (ps.some((p) => !FINISHED.includes(p.state)) || !last || last > cutoff) continue;
     done.set(r.id, r.code);
   }
+
+  // 1b. their preview videos in Supabase storage. On its own: a problem here never stops the Hugging Face part, and the other way round
+  let previews: Record<string, unknown>;
+  try { previews = await cleanupPreviews((reels ?? []).filter((r) => done.has(r.id)) as Finished[], dry); }
+  catch (e) { previews = { error: String((e as Error).message ?? e).slice(0, 300) }; }
+  if (!dry && (previews.error || previews.files)) await admin.from("activity").insert({ actor: "cleanup",
+    action: previews.error ? "preview cleanup FAILED" : `preview cleanup: ${previews.files} videos of posted reels, ${previews.mb} MB freed`, detail: previews });
+
+  const hf = await getIntegration("huggingface");
+  if (!hf?.token || !HF_REPO) return { previews, skipped: "no Hugging Face token or HF_MASTERS_REPO" };
+  const tok = hf.token as string;
 
   // 2. their big files that are still on the masters dataset
   const { data: files } = done.size ? await admin.from("files").select("id,reel_id,kind,path,bytes,url").in("reel_id", [...done.keys()]).in("kind", KINDS) : { data: [] };
@@ -60,7 +108,7 @@ export async function cleanupPublished(dry = false) {
   const gone = [...del.map((f) => ({ path: f.path as string, bytes: (f.bytes ?? 0) as number })), ...left];
   const plan = { reels: [...new Set([...mine.map((f) => done.get(f.reel_id)), ...left.map((f) => codeOf(f.path))])], files: gone.length, leftovers: left.length,
     gb: +(gone.reduce((a, f) => a + f.bytes, 0) / 1e9).toFixed(2) };
-  if (dry) return { dry: true, grace_days: GRACE_DAYS, ...plan, paths: gone.map((f) => f.path) };
+  if (dry) return { dry: true, grace_days: GRACE_DAYS, previews, ...plan, paths: gone.map((f) => f.path) };
 
   let deleted = 0, commit: unknown = null;
   if (gone.length) {
@@ -91,7 +139,7 @@ export async function cleanupPublished(dry = false) {
     }
     if (!orphan.length) purge = "nothing to purge";
   }
-  const out = { ...plan, deleted, stale_rows: stale.length, commit, purge, purged, purged_gb: +purgedGb.toFixed(2) };
+  const out = { ...plan, previews, deleted, stale_rows: stale.length, commit, purge, purged, purged_gb: +purgedGb.toFixed(2) };
   await admin.from("activity").insert({ actor: "cleanup", action: commit && commit !== "ok" ? "storage cleanup FAILED" : `storage cleanup: ${deleted} files of ${plan.reels.length} published reels, ${out.purged_gb} GB freed`, detail: out });
   return out;
 }
