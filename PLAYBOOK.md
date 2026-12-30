@@ -50,7 +50,8 @@ Each rule has a mechanism in the engine; keep both.
 19. **Up to 3–4 reels per session**, then a fresh session; everything lives in git, the audio packs and the app DB.
 20. **Shot files never redeclare library names.** A reel's `shots.js` loads after `engine/art`; a `const` that already exists there
     (e.g. a light like `L_FOREST`) stops the whole render. Prefix reel-local names or check `engine/art/*.js` first.
-21. **Previews stay under 50 MB.** `scripts/media.py` re-encodes a longer reel's preview automatically; masters go to the masters repo.
+21. **Previews are about 10 MB (Dec 30 2026: old 10-50 MB previews had filled Supabase's free 1 GB).** `scripts/media.py` re-encodes a bigger preview to 720p at
+    about that size automatically (`channel.json → infra.preview_max_mb` changes it); masters keep full quality and go to the masters repo.
 
 ## Full-length videos
 22. **Full-length videos are NEW productions, never stitched from existing reels.** Reels are then DERIVED from the full-length video
@@ -150,7 +151,8 @@ Each rule has a mechanism in the engine; keep both.
     finds reels that are `published`, whose every publication is posted or skipped (a todo/scheduled/failed Facebook catch-up keeps
     them) and whose last post is 1+ day old; it deletes their masters and shorts (`master_instagram`, `master_youtube`, `backup`) from
     the private HF masters dataset in one commit, drops those `files` rows, purges the old versions so the space is really freed, and
-    logs it in Activity. Kept: preview, cover, caption, citations (app storage) and the audio pack (the reel can still be rebuilt).
+    logs it in Activity. Their preview videos leave Supabase storage too (Dec 30 2026); the app then shows the cover with links to the
+    live posts. Kept: cover, caption, citations (app storage) and the audio pack (the reel can still be rebuilt).
     A cleaned reel cannot get a late Facebook catch-up: post those within a day of the last post. A finished reel's leftover
     videos with no `files` row are deleted too; videos of dropped reels are kept (they were never posted). Preview the next run with
     `job?cron=cleanup&dry=1` (lists reels, files, GB; deletes nothing).

@@ -7,6 +7,7 @@ import { Button, Card, Code, CopyButton, Empty, ErrorNote, LinkButton, PubBadge,
 import { mediaUrl, studio, type ProviderStatus, useConnections, useReels, useFiles, useJobs, useMediaUrl, usePublications, usePublishNow, useReel, useSaveCaptions, useSetStage, useUpdateReel, useUpsertPublication, type PublishJob } from "../lib/api";
 import { Target } from "../components/Target";
 import { fmtIST, PostEverywhere } from "../components/PostEverywhere";
+import { PostedInstead } from "../components/PostedInstead";
 import { FactCheck, HookOptions, StoryKit, useClaimProgress } from "../components/ReelExtras";
 import { KIND_LABEL, PLATFORMS, STAGES, type FileRow, type Publication, type Reel, type Stage } from "../lib/types";
 import { CHANNEL, IG, W } from "../lib/channel";
@@ -54,7 +55,7 @@ export default function ReelDetail() {
       <div className="grid gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
         <div className="mx-auto grid w-full max-w-[300px] content-start gap-3 lg:mx-0 lg:max-w-none">
           {car ? <Slides slides={slides} /> : <>
-          <Preview preview={preview} poster={poster} wide={r.kind === "longform"} />
+          <Preview r={r} loading={files.isLoading} preview={preview} poster={poster} wide={r.kind === "longform"} />
           <Cover cover={cover} wide={r.kind === "longform"} /></>}
           <div className="flex flex-wrap items-center gap-2 text-sm text-parchment/55"><StageBadge stage={r.stage} /> <span className="tabular">{fmtLen(r.length_s)}</span> {r.updated_at && <span>· updated {fmtDate(r.updated_at)}</span>}</div>
         </div>
@@ -96,12 +97,13 @@ function SlideImg({ f }: { f: FileRow }) {
   return <div className="w-full shrink-0 snap-center">{u.data ? <img src={u.data} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full animate-pulse bg-white/5" />}</div>;
 }
 
-function Preview({ preview, poster, wide }: { preview?: FileRow; poster?: FileRow; wide?: boolean }) {
+function Preview({ r, loading, preview, poster, wide }: { r: Reel; loading?: boolean; preview?: FileRow; poster?: FileRow; wide?: boolean }) {
   const asp = wide ? "aspect-video" : "aspect-[9/16]";
-  const v = useMediaUrl(preview);
+  const v = useMediaUrl(preview?.store === "supabase" ? preview : null);   // a copy kept in the private archive cannot play here
   const p = useMediaUrl(poster);
+  if (loading || v.isLoading) return <div className={`${asp} w-full animate-pulse rounded-2xl bg-night-800`} />;
+  if (!v.data && (preview || r.stage === "published")) return <PostedInstead reelId={r.id} poster={poster} wide={wide} />;
   if (!preview) return <div className={`grid ${asp} w-full place-items-center rounded-2xl border border-dashed border-white/10 text-sm text-ink-soft`}>No video yet</div>;
-  if (v.isLoading) return <div className={`${asp} w-full animate-pulse rounded-2xl bg-night-800`} />;
   return <video controls loop playsInline preload="metadata" poster={p.data ?? undefined} src={v.data ?? undefined} className={`${asp} w-full rounded-2xl bg-black`} />;
 }
 

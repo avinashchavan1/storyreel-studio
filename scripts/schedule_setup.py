@@ -5,7 +5,7 @@
   - every day at 02:47 UTC (8:17 am IST): best-time scan (similar channels, audience, model, Autopilot) + health checks (job function ?cron=daily).
   - every week (Sunday 02:43 IST): database backup, minus secrets, to the private HF dataset (backups/db/<date>.json) (job function ?cron=backup).
   - every 3 days (03:07 IST): storage cleanup, masters of published reels with nothing left to post, 1+ day after the last post,
-    are deleted from the HF masters dataset and their old versions purged (job function ?cron=cleanup; PLAYBOOK rule 47).
+    are deleted from the HF masters dataset and their old versions purged, their preview videos from Supabase storage too (job function ?cron=cleanup; PLAYBOOK rule 47).
     Stats skip 00:00-08:00 IST (quiet hours). Set YouTube search terms for similar channels in autopilot.peer_search (Best time page lets the owner add channels too).
 Creates a random CRON_SECRET, stores it as a Supabase function secret and inside the pg_cron jobs (never printed).
   python3 scripts/schedule_setup.py            uses the Supabase management API (PAT as a network secret, 'proxy-injected')"""
