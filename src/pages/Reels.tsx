@@ -7,7 +7,7 @@ import { useAllFiles, useMediaUrl, usePublications, useReels, useSeries } from "
 import type { FileRow, Publication, Reel } from "../lib/types";
 
 // Pipeline board (owner, Dec 4 2026): every reel past the idea stage, in the columns that matter to the owner.
-// Ideas live on "Up next"; a reel opens its own page (watch, approve, post).
+// Ideas live under "Ideas"; a reel opens its own page (watch, approve, post).
 type Col = { key: string; label: string; hint: string; icon: typeof Wand2; tone: string };
 const COLS: Col[] = [
   { key: "make", label: "In production", hint: "Claude is researching, voicing or rendering", icon: Wand2, tone: "text-sky-300" },
