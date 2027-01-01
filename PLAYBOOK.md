@@ -116,7 +116,7 @@ Each rule has a mechanism in the engine; keep both.
     checks and uploads may run alongside it (owner clarified, Nov 28 2026). (b) After every upload run `python3 scripts/status.py done <ID>` so Live studio shows it
     as uploaded; reels waiting their turn: `status.py queued <ID>`. (c) The cloud machine can restart: after any pause check
     `uptime` and `pgrep -af make_reel`, and resume renders (they continue from the last finished chunk). (d) Before pushing to the
-    template, pull its newer files into the channel; `template_sync.py` keeps the template's version of any file that is newer there
+    template, pull its newer files into the channel; `template_sync.py` keeps the template's version of any file that is newer there and refuses to commit when the template's app no longer compiles (template-only code goes in its own file, never inside a shared one)
     or only there, and lists it. (e) Ask before spending voice budget on re-recording; posted reels keep their audio.
 
 41. **Music palette and re-scoring.** `series.json → score_styles` is a palette of named sounds; each reel's `score.style` picks one to fit

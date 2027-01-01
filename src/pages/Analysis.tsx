@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, History } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Card, Empty, ErrorNote, Markdown, SectionTitle, Spinner } from "../components/ui";
-import { usePerfRun, usePerfRuns, type PerfInsight, type PerfRow } from "../lib/api";
+import { usePerfRun, usePerfRuns, type PerfInsight, type PerfRow } from "../lib/perf";
 
 // Analysis: every run of scripts/perf_ideas.py (stored in perf_insights), so the content analysis can be re-read and compared as
 // the channel grows. A run holds the numbers per reel, the breakouts, engagement, the launch-week check and the content framework
@@ -105,7 +105,7 @@ export default function Analysis() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-2xl font-bold">Content analysis</h1><p className="text-sm text-parchment/60">What the numbers say, run by run. Re-runs with every weekly batch; compare any run with the one before it.</p></div>
+        <div><h2 className="text-2xl font-bold">Content analysis</h2><p className="text-sm text-parchment/60">What the numbers say, run by run. Re-runs with every weekly batch; compare any run with the one before it.</p></div>
         <label className="flex items-center gap-2 text-sm"><History size={15} />
           <select id="perf-run" value={id ?? ""} onChange={(e) => setId(e.target.value)} className="rounded-lg border border-black/15 bg-transparent px-2 py-1.5 text-base dark:border-white/20">
             {runs.data.map((r, k) => <option key={r.id} value={r.id}>{day(r.created_at)} · {r.reels ?? "?"} reels{k === 0 ? " (latest)" : ""}</option>)}
