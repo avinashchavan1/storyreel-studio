@@ -126,7 +126,7 @@ Each rule has a mechanism in the engine; keep both.
     When the owner names ONE sound for all unreleased reels, that overrides the palette for those reels: do exactly that.
     Music prompts carry moods only, never names, reel ids or dates (the music API's copyright filter rejects them); `score.file`
     in script.json is the file the mixer uses. Two ~95 s takes cost ~2.4k ElevenLabs credits.
-42. **The owner's "For you" page.** Everything only the owner can do is on one page (`/for-you`, badge in the menu): reels to approve before
+42. **The owner's "Needs you" list.** Everything only the owner can do is at the top of Today (`/`, badge in the menu; the old `/for-you` link opens it): reels to approve before
     their slot, failed posts, connection problems, Claude waiting on a choice, a low voice budget (all derived live), plus Claude's asks:
     `python3 scripts/status.py ask "<what to do>" --key <id> --detail "<why/where>" --link /page --reel <ID> --pri 1|2|3 --due YYYY-MM-DD`
     (re-asking the same key updates it; `status.py asked <key>` closes it). NEVER add an ask for an approval: a reel in review is listed

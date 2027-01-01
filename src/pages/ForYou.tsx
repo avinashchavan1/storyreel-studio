@@ -1,13 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CalendarPlus, CheckCircle2, ChevronDown, Circle, Hand, Mic, Plug, Send, Stamp } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Card, Empty, ErrorNote, SectionTitle, Spinner } from "../components/ui";
-import { VoiceBudget } from "../components/VoiceBudget";
+import { useQuery } from "@tanstack/react-query";
+import { CalendarPlus, Circle, Hand, Mic, Plug, Send, Stamp } from "lucide-react";
+import { useMemo } from "react";
 import { studio, usePublications, useReels, useWorkStatus } from "../lib/api";
 import { supabase } from "../lib/supabase";
 
-// "For you": everything only the owner can do, in one list, most urgent first, so the Timeline doesn't have to be searched.
+// "Needs you" on Today (pages/Home.tsx): everything only the owner can do, in one list, most urgent first.
 // Two sources: (1) derived live from the data (reels waiting for approval before their slot, failed posts, connection
 // problems, Claude waiting on a choice, a low voice budget); (2) rows Claude adds with `python3 scripts/status.py ask "..."`
 // (table owner_actions), which the owner ticks off here.
@@ -39,7 +36,7 @@ export function useForYou() {
     }
     // 1b. approved but not on the calendar yet (nothing scheduled or posted anywhere)
     for (const r of reels.data ?? []) {
-      if (r.stage !== "approved") continue;
+      if (r.stage !== "approved" || !r.reviewed) continue;   // approved but unchecked = on hold: not an ask
       const mine = (pubs.data ?? []).filter((p) => p.reel_id === r.id && ["scheduled", "posting", "posted"].includes(p.state));
       if (!mine.length) out.push({ id: `slot-${r.code}`, pri: 2, icon: CalendarPlus, title: `Give ${r.code} a posting slot: ${r.title}`, detail: r.kind === "longform" ? "Approved. Use best slot on its page: the next free Sunday, 11:00 AM IST, every platform." : "Approved and ready. Pick a day on the Calendar (or let Autopilot fill it).", link: r.kind === "longform" ? `/reels/${r.code}` : "/timeline" });
     }
@@ -65,62 +62,4 @@ export function useForYou() {
     return out.sort((a, b) => a.pri - b.pri || (a.when ?? "9").localeCompare(b.when ?? "9"));
   }, [reels.data, pubs.data, acts.data, health.data, ws.data]);
   return { items, loading: reels.isLoading || pubs.isLoading || acts.isLoading, error: reels.error || pubs.error || acts.error, done: (acts.data ?? []).filter((a) => a.done_at).slice(0, 8) };
-}
-
-const PRI = { 1: { label: "Do first", tone: "border-vermilion/40 bg-vermilion/5" }, 2: { label: "Soon", tone: "border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/30" }, 3: { label: "When you have time", tone: "border-parchment-deep bg-white/50 dark:border-night-700 dark:bg-night-900/40" } } as const;
-
-export default function ForYou() {
-  const { items, loading, error, done } = useForYou();
-  const qc = useQueryClient();
-  const [showDone, setShowDone] = useState(false);
-  const tick = useMutation({ mutationFn: async (a: OwnerAction) => {
-    const { data: u } = await supabase.auth.getUser();
-    const { error } = await supabase.from("owner_actions").update({ done_at: a.done_at ? null : new Date().toISOString(), done_by: a.done_at ? null : u.user?.email ?? "owner" }).eq("id", a.id);
-    if (error) throw new Error(error.message);
-  }, onSettled: () => qc.invalidateQueries({ queryKey: ["owner_actions"] }) });
-  if (loading) return <Spinner label="Loading your list…" />;
-  const Row = ({ i }: { i: Item }) => {
-    const Icon = i.icon, inner = (
-      <div className="min-w-0 flex-1">
-        <div className="font-semibold">{i.title}</div>
-        {i.detail && <div className="mt-0.5 text-sm text-parchment/55">{i.detail}</div>}
-        {i.action?.due && <div className="mt-0.5 text-xs font-semibold opacity-70">Due {new Date(i.action.due).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</div>}
-      </div>);
-    return (
-      <li className={`flex items-start gap-3 rounded-xl border p-3 ${PRI[i.pri].tone}`}>
-        {i.action
-          ? <button aria-label="Mark done" title="Mark done" onClick={() => tick.mutate(i.action!)} className="mt-0.5 shrink-0 text-gold-deep hover:text-gold dark:text-gold"><Circle size={20} /></button>
-          : <Icon size={20} className="mt-0.5 shrink-0 text-gold-deep dark:text-gold" />}
-        {i.link ? (i.link.startsWith("/") ? <Link to={i.link} className="min-w-0 flex-1 hover:underline">{inner}</Link> : <a href={i.link} target="_blank" rel="noreferrer" className="min-w-0 flex-1 hover:underline">{inner}</a>) : inner}
-      </li>);
-  };
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <div>
-        <h1 className="font-display text-3xl font-extrabold tracking-wide">For you</h1>
-        <p className="mt-1 text-sm text-parchment/55">Everything only you can do, most urgent first. It fills itself from the reels, posts and connections, plus what Claude asks you. Tap the circle to tick off Claude's asks.</p>
-      </div>
-      {error && <ErrorNote error={error} />}
-      <div className="grid grid-cols-3 gap-2">
-        {([1, 2, 3] as const).map((p) => { const n = items.filter((i) => i.pri === p).length; return (
-          <div key={p} className={`rounded-2xl p-3 ring-1 ${p === 1 && n ? "bg-vermilion/10 ring-vermilion/30" : p === 2 && n ? "bg-amber-500/[.07] ring-amber-400/25" : "bg-white/[.025] ring-white/5"}`}>
-            <div className="tabular font-display text-2xl font-extrabold">{n}</div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-parchment/50">{PRI[p].label}</div>
-          </div>); })}
-      </div>
-      {([1, 2, 3] as const).map((p) => { const list = items.filter((i) => i.pri === p); return list.length ? (
-        <Card key={p}><SectionTitle>{p === 1 && <AlertTriangle size={18} className="mr-1 inline text-vermilion" />}{PRI[p].label} · {list.length}</SectionTitle><ul className="grid gap-2">{list.map((i) => <Row key={i.id} i={i} />)}</ul></Card>
-      ) : null; })}
-      {!items.length && <Empty>Nothing waiting on you. 🎉</Empty>}
-      <VoiceBudget />
-      {done.length > 0 && (
-        <Card>
-          <button onClick={() => setShowDone((s) => !s)} className="flex items-center gap-1 font-semibold"><CheckCircle2 size={16} className="text-emerald-600" /> Done recently · {done.length} <ChevronDown size={14} className={showDone ? "rotate-180" : ""} /></button>
-          {showDone && <ul className="mt-2 grid gap-1 text-sm">{done.map((a) => (
-            <li key={a.id} className="flex items-center gap-2 opacity-70"><button aria-label="Mark not done" onClick={() => tick.mutate(a)}><CheckCircle2 size={16} className="text-emerald-600" /></button><span className="line-through">{a.title}</span><span className="ml-auto text-xs">{a.done_by === "claude" ? "Claude" : "you"} · {new Date(a.done_at!).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span></li>
-          ))}</ul>}
-        </Card>
-      )}
-    </div>
-  );
 }
