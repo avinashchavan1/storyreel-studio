@@ -6,7 +6,7 @@ storyreel-studio template, so every improvement made while producing a channel r
 
 Copies only SHARED paths (never channel.json, calendar.json, studio/series/, brand images, CLAUDE.md, README.md), then scans the
 template for leaked channel details (the channel's name/handles/ids from its channel.json, plus extra words in .template_guard)
-and refuses to commit if any are found. Run it after every engine/app/script/skill change (CLAUDE.md rule)."""
+and type-checks the template's app; it refuses to commit if a detail leaks or the app no longer compiles. Run it after every engine/app/script/skill change (CLAUDE.md rule)."""
 import json, os, re, shutil, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARED = ["studio/engine/py", "studio/engine/js", "studio/engine/art", "studio/engine/fonts", "studio/make_reel.py", "studio/STYLE_GUIDE.md",
@@ -27,6 +27,19 @@ def guard_words():
     g = os.path.join(ROOT, ".template_guard")
     if os.path.exists(g): w |= {l.strip() for l in open(g, encoding="utf-8") if l.strip() and not l.startswith("#")}
     return {x for x in w if x and "example" not in x.lower() and "YOUR" not in x}
+
+def type_errors(t):
+    """Type-check the template's app with this repo's packages. A channel's file can replace a template file that other template-only
+    files still need (Dec 20 2026: api.ts lost the performance hooks and the template stopped building for 12 days)."""
+    mods, link = os.path.join(ROOT, "node_modules"), os.path.join(t, "node_modules")
+    tsc = os.path.join(mods, ".bin", "tsc")
+    if not os.path.exists(tsc): return ["can't type-check the template: run npm install in this repo first"]
+    made = not os.path.lexists(link)
+    if made: os.symlink(mods, link)
+    try: r = subprocess.run([tsc, "-p", "tsconfig.json", "--noEmit"], cwd=t, capture_output=True, text=True)
+    finally:
+        if made: os.unlink(link)
+    return [l for l in (r.stdout + r.stderr).splitlines() if l.strip()] if r.returncode else []
 
 if __name__ == "__main__":
     if len(sys.argv) < 2: sys.exit(__doc__)
@@ -59,7 +72,9 @@ if __name__ == "__main__":
             for w in words:
                 if w.lower() in txt.lower(): hits.append(f"{os.path.relpath(p, T)}: {w}")
     if hits: print("LEAKS (channel details in the template), fix in the channel repo with channel.json/series.json, then re-run:\n  " + "\n  ".join(sorted(set(hits))[:60])); sys.exit(1)
-    print("template updated, no channel details found")
+    errs = type_errors(T)
+    if errs: print("THE TEMPLATE'S APP DOESN'T COMPILE, nothing committed. Fix it in the template (template-only code goes in its own file), then re-run:\n  " + "\n  ".join(errs[:30])); sys.exit(1)
+    print("template updated, no channel details found, app compiles")
     if "--commit" in sys.argv:
         subprocess.run(["git", "-C", T, "add", "-A"], check=True)
         r = subprocess.run(["git", "-C", T, "diff", "--cached", "--quiet"])
