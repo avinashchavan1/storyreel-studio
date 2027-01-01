@@ -1,8 +1,9 @@
 import { Lightbulb, TrendingDown, TrendingUp } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Card, SectionTitle } from "./ui";
-import { usePerfInsight, type PerfBucket } from "../lib/api";
+import { usePerfInsight, type PerfBucket } from "../lib/perf";
+import Analysis from "../pages/Analysis";
 
 // "What works" (Stats page): the latest scripts/perf_ideas.py run. Index = views at 48 h vs the typical (median) post on the same
 // platform, so 1.0× = typical. Buckets with fewer than min_n reels are shown as early hints, never as winners.
@@ -30,6 +31,7 @@ function Box({ title, icon, children }: { title: string; icon?: ReactNode; child
 
 export function WhatWorks() {
   const q = usePerfInsight();
+  const [full, setFull] = useState(false);   // the full analysis opens right here (no page of its own)
   const ins = q.data;
   if (q.isLoading || q.error || !ins) return null;   // nothing until scripts/perf_ideas.py has run once
   const s = ins.summary, minN = s.min_n ?? 2;
@@ -39,7 +41,7 @@ export function WhatWorks() {
   const hints = s.by.category.filter((b) => b.n < minN).sort((a, b) => b.idx - a.idx);
   const slots = Object.entries(s.by.slot ?? {}).map(([pl, bs]) => [pl, bs.find((b) => b.n >= minN)] as const);
   const empty = <p className="text-sm text-parchment/55">Not enough reels yet (needs {minN}+ per group).</p>;
-  return (
+  return (<>
     <Card>
       <SectionTitle right={<span className="text-xs text-parchment/55">{s.reels} reels · {s.posts} posts · {new Date(ins.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>}>What works</SectionTitle>
       {s.reels < 6 && <p className="mb-2 rounded-lg bg-amber-100 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-300">Only {s.reels} posted reels: read these as hints, not findings.</p>}
@@ -60,9 +62,10 @@ export function WhatWorks() {
       {hints.length > 0 && <p className="mt-3 text-xs text-parchment/55"><b>Early hints (1 reel each):</b> {hints.map((b) => `${b.key} ${x(b.idx)}`).join(" · ")}</p>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-parchment/55">
         <span>1.00× = a typical post on that platform at 48 h · n = reels (slots: posts)</span>
-        <Link to="/analysis" className="inline-flex items-center gap-1 font-semibold text-gold-deep underline dark:text-gold">Full analysis</Link>
+        <button onClick={() => setFull((v) => !v)} aria-expanded={full} className="inline-flex items-center gap-1 font-semibold text-gold-deep underline dark:text-gold">{full ? "Hide full analysis" : "Full analysis"}</button>
         <Link to="/ideas" className="inline-flex items-center gap-1 font-semibold text-gold-deep underline dark:text-gold"><Lightbulb size={13} /> What to make next</Link>
       </div>
     </Card>
-  );
+    {full && <Analysis />}
+  </>);
 }
